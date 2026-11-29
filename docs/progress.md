@@ -168,3 +168,8 @@
 - Overall completion remains **10%**. The Unity editor/license, authored campaign data, endless tables, and device gameplay verification remain blockers.
 
 - Follow-up: `FlashBanner` now validates BannerManager and InGameImpl before constructing/showing Legion/Boss banners. Missing presentation managers log a warning and no longer interrupt wave flow. Added a source assertion; CI pending. Commits: `9705ed2`, `87c0399`.
+
+## 2026-11-29 CI results
+- Validation on `1bc4eec`: **18 source-level regression tests passed**, data audit **0 errors / 16 warnings** (10 story waves, 188 commands / 171 spawns, 13 enemy IDs, 1 active hero). [Run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46257415279)
+- Android workflow completed successfully but skipped Unity build and artifact upload because the `UNITY_LICENSE` secret is absent. [Run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46257411659)
+- CI validates source assertions and text schemas only. No Unity import/compile, runtime, device test or APK was performed.
