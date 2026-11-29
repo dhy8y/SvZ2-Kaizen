@@ -166,3 +166,5 @@
 - Commits: `a35603a` (WaveManager guards), `82acab4` (tests).
 - CI was triggered by these branch commits; results are pending. No new wave content or balance values.
 - Overall completion remains **10%**. The Unity editor/license, authored campaign data, endless tables, and device gameplay verification remain blockers.
+
+- Follow-up: `FlashBanner` now validates BannerManager and InGameImpl before constructing/showing Legion/Boss banners. Missing presentation managers log a warning and no longer interrupt wave flow. Added a source assertion; CI pending. Commits: `9705ed2`, `87c0399`.
