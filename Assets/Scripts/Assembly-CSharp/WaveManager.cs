@@ -421,9 +421,20 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 			return;
 		}
 		string text = null;
-		HelperEnemySwapSchema[] data = mCorruptionSwapData.Data;
+		HelperEnemySwapSchema[] data = helperEnemySwaps;
+		if (data == null || data.Length == 0)
+		{
+			Debug.LogWarning("Unable to replace helper '" + h.id + "': corruption swap data is unavailable.");
+			return;
+		}
 		foreach (HelperEnemySwapSchema helperEnemySwapSchema in data)
 		{
+			if (helperEnemySwapSchema == null ||
+				DataBundleRecordKey.IsNullOrEmpty(helperEnemySwapSchema.helperSwapFrom) ||
+				DataBundleRecordKey.IsNullOrEmpty(helperEnemySwapSchema.enemySwapTo))
+			{
+				continue;
+			}
 			if (helperEnemySwapSchema.helperSwapFrom.Key == h.id)
 			{
 				text = helperEnemySwapSchema.enemySwapTo.Key;
@@ -738,10 +749,17 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 
 	private void SpawnExtraCollectable(string collectableType, Character theEnemy)
 	{
-		if (theEnemy != null)
+		if (theEnemy == null || string.IsNullOrEmpty(collectableType))
 		{
-			WeakGlobalInstance<CollectableManager>.Instance.ForceSpawnResourceType(collectableType, theEnemy.position);
+			return;
 		}
+		CollectableManager collectableManager = WeakGlobalInstance<CollectableManager>.Instance;
+		if (collectableManager == null)
+		{
+			Debug.LogWarning("Unable to spawn enemy death collectable '" + collectableType + "': CollectableManager is unavailable.");
+			return;
+		}
+		collectableManager.ForceSpawnResourceType(collectableType, theEnemy.position);
 	}
 
 	private void AnalyseWaveCommandsForStats()
