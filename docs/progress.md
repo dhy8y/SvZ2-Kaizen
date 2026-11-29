@@ -158,3 +158,11 @@
 - One regression-test attempt failed because the selector chose a nested timer Update method; the selector was anchored to WaveSpawnManager's outer Update, and final CI passed. No gameplay code was rolled back.
 - No campaign/endless content was added; reward collection remains limited to copper coins/pachinko balls, and all other reward fields remain unsupported.
 - Estimated completion remains **10%**. The project still lacks 100-wave data, working endless tables, Unity 2022 import/compile verification, a built APK, and device gameplay testing.
+
+## 2026-11-29 null-data guard follow-up
+- Guarded helper corruption replacement against a missing/empty swap table and malformed entries (null record or null helper/enemy keys); invalid records are skipped without destroying the helper.
+- Guarded enemy death resource drops against null character/type and a missing CollectableManager.
+- Added two source-level regression checks. These are static assertions, not Unity compilation/runtime tests.
+- Commits: `a35603a` (WaveManager guards), `82acab4` (tests).
+- CI was triggered by these branch commits; results are pending. No new wave content or balance values.
+- Overall completion remains **10%**. The Unity editor/license, authored campaign data, endless tables, and device gameplay verification remain blockers.
