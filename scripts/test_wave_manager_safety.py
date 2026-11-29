@@ -130,6 +130,22 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         self.assertLess(manager_check, grant)
         self.assertIn("Cannot grant wave rewards", body[manager_check:grant])
 
+    def test_helper_swap_handles_missing_or_invalid_swap_records(self):
+        body = method_body("ReplaceHelperWithEnemy")
+        self.assertIn("HelperEnemySwapSchema[] data = helperEnemySwaps;", body)
+        self.assertIn("if (data == null || data.Length == 0)", body)
+        self.assertIn("helperEnemySwapSchema == null", body)
+        self.assertIn("DataBundleRecordKey.IsNullOrEmpty(helperEnemySwapSchema.helperSwapFrom)", body)
+        self.assertIn("DataBundleRecordKey.IsNullOrEmpty(helperEnemySwapSchema.enemySwapTo)", body)
+
+    def test_enemy_death_collectable_handles_missing_manager(self):
+        body = method_body("SpawnExtraCollectable")
+        self.assertIn("theEnemy == null || string.IsNullOrEmpty(collectableType)", body)
+        manager_check = body.index("if (collectableManager == null)")
+        spawn = body.index("ForceSpawnResourceType")
+        self.assertLess(manager_check, spawn)
+        self.assertIn("CollectableManager is unavailable", body[manager_check:spawn])
+
 
 PROFILE_SOURCE = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/Profile.cs"
 PROFILE_TEXT = PROFILE_SOURCE.read_text(encoding="utf-8")
