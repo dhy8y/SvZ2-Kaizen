@@ -645,17 +645,24 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 
 	private void FlashBanner(string banner)
 	{
-		if (banner == string.Empty) return;
+		if (string.IsNullOrEmpty(banner)) return;
 
+		BannerManager bannerManager = WeakGlobalMonoBehavior<BannerManager>.Instance;
+		InGameImpl inGame = WeakGlobalMonoBehavior<InGameImpl>.Instance;
+		if (bannerManager == null || inGame == null)
+		{
+			Debug.LogWarning("Cannot display wave banner '" + banner + "': BannerManager or InGameImpl is unavailable.");
+			return;
+		}
+
+		float duration = 5f * inGame.timeScalar;
 		switch (banner)
 		{
 		case "Legion":
-			WeakGlobalMonoBehavior<BannerManager>.Instance.OpenBanner(
-				new BannerLegion(5f * WeakGlobalMonoBehavior<InGameImpl>.Instance.timeScalar));
+			bannerManager.OpenBanner(new BannerLegion(duration));
 			break;
 		case "Boss":
-			WeakGlobalMonoBehavior<BannerManager>.Instance.OpenBanner(
-				new BannerBoss(5f * WeakGlobalMonoBehavior<InGameImpl>.Instance.timeScalar));
+			bannerManager.OpenBanner(new BannerBoss(duration));
 			break;
 		}
 	}
