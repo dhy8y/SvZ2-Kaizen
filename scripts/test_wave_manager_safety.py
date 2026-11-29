@@ -109,6 +109,15 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         self.assertIn("charactersManager.AddCharacter(boss)", body)
         self.assertIn("Mathf.Max(0, mTotalNumEnemies - 1)", body)
 
+    def test_wave_banner_skips_missing_runtime_managers(self):
+        body = method_body("FlashBanner")
+        self.assertIn("string.IsNullOrEmpty(banner)", body)
+        self.assertIn("bannerManager == null || inGame == null", body)
+        guard = body.index("if (bannerManager == null || inGame == null)")
+        open_banner = body.index("bannerManager.OpenBanner")
+        self.assertLess(guard, open_banner)
+        self.assertIn("Cannot display wave banner", body[guard:open_banner])
+
     def test_spawn_queue_update_handles_missing_managers_before_add(self):
         update_anchor = SPAWN_TEXT.index("public bool IsSpawning")
         outer_update_start = SPAWN_TEXT.index("public void Update()", update_anchor)
