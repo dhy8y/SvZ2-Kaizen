@@ -715,11 +715,20 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 		enemy.health = enemy.maxHealth;
 		enemy.meleeDamage *= mLevelMultipliers.enemiesDamages;
 		enemy.bowDamage *= mLevelMultipliers.enemiesDamages;
-		if (WeakGlobalMonoBehavior<InGameImpl>.Instance.HasPeaceCharm())
+		InGameImpl inGame = WeakGlobalMonoBehavior<InGameImpl>.Instance;
+		if (inGame != null && inGame.HasPeaceCharm())
 		{
-			CharmSchema charmSchema = Singleton<CharmsDatabase>.Instance[WeakGlobalMonoBehavior<InGameImpl>.Instance.activeCharm];
-			enemy.meleeDamage *= charmSchema.multiplier;
-			enemy.bowDamage *= charmSchema.multiplier;
+			CharmsDatabase charmsDatabase = Singleton<CharmsDatabase>.Instance;
+			CharmSchema charmSchema = charmsDatabase != null ? charmsDatabase[inGame.activeCharm] : null;
+			if (charmSchema != null)
+			{
+				enemy.meleeDamage *= charmSchema.multiplier;
+				enemy.bowDamage *= charmSchema.multiplier;
+			}
+			else
+			{
+				Debug.LogWarning("Peace charm damage bonus could not be applied: charm data is unavailable.");
+			}
 		}
 		enemy.SetupFromCharacterData(data);
 		if (data.resourceDropAlways != string.Empty)
