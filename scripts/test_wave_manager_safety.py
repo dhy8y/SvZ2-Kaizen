@@ -69,6 +69,15 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         self.assertIn("if (charactersManager == null)", body)
         self.assertLess(body.index("if (data == null)"), body.index("new Enemy(data"))
 
+    def test_enemy_spawn_peace_charm_lookup_is_null_safe(self):
+        body = method_body("SpawnEnemy")
+        self.assertIn("InGameImpl inGame = WeakGlobalMonoBehavior<InGameImpl>.Instance;", body)
+        self.assertIn("inGame != null && inGame.HasPeaceCharm()", body)
+        self.assertIn("CharmsDatabase charmsDatabase = Singleton<CharmsDatabase>.Instance;", body)
+        self.assertIn("charmsDatabase != null ? charmsDatabase[inGame.activeCharm] : null", body)
+        self.assertIn("if (charmSchema != null)", body)
+        self.assertIn("Peace charm damage bonus could not be applied", body)
+
     def test_spawn_queue_guards_missing_enemy_and_manager(self):
         body = method_body("QueueSpawns", SPAWN_TEXT)
         self.assertIn("if (command == null)", body)
