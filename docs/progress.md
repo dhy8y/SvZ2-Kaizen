@@ -173,3 +173,11 @@
 - Validation on `1bc4eec`: **18 source-level regression tests passed**, data audit **0 errors / 16 warnings** (10 story waves, 188 commands / 171 spawns, 13 enemy IDs, 1 active hero). [Run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46257415279)
 - Android workflow completed successfully but skipped Unity build and artifact upload because the `UNITY_LICENSE` secret is absent. [Run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46257411659)
 - CI validates source assertions and text schemas only. No Unity import/compile, runtime, device test or APK was performed.
+
+
+## 2026-11-30 runtime data guard follow-up
+- Fixed an unsafe Peace Charm lookup during enemy construction: the spawn path now checks that InGameImpl exists, the charm database is available, and the active charm record resolves before applying its damage multiplier. If runtime charm data is unavailable, the enemy still spawns without the bonus and a warning is logged. This is a defensive fallback, not balance tuning.
+- Added a source-level regression assertion for the guarded lookup. Unity compile/runtime remains unverified.
+- Commits: `ba59de2` (WaveManager guard), `e62d1fb` (test).
+- Validation is awaiting GitHub Actions for the current branch head; no APK/build was attempted in this change.
+- Completion remains approximately **10%**: no campaign/endless content, Unity migration, or playable build has been verified.
