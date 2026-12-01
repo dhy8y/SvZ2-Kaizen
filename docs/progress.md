@@ -210,3 +210,12 @@
 - Two earlier runs failed on outdated progression test assertions; the tests were updated to reflect the revised endless-aware guard. Final CI is green. These tests are still source assertions, not a Unity compile/runtime test.
 - Android CI completed with its license notice and skipped Unity build/APK artifact because `UNITY_LICENSE` is absent. [Android run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46642152967)
 - Security cleanup PR #2 remains open; the signing-keystore file is still present on the default branch. Do not use it; owner should merge cleanup and rotate/revoke if the key was used. Git history still requires separate remediation.
+
+
+## 2026-12-01 save migration/endless availability follow-up
+- Further review found `PostLoadSyncing` still auto-selected `maxBaseWave + 1` after the final story completion, and `ValidateWaveIndex` reset an out-of-range save to Wave 1 when endless tables were missing. That would make the currently incomplete data set select a ghost endless wave or lose the user's last story-wave selection.
+- Refactored progression validation into `TryGetNextWaveForProgression` and reused it for post-load transition and victory progression. It checks story record keys, endless/boss table availability, boss cadence, expected record index, and scene. With no endless table, saves beyond the authored boundary clamp to the final story record rather than reset to Wave 1.
+- Added source-level regression coverage for post-load, progression, table checks, record/scene validation and save clamping.
+- Final head `b87b946`: **22 source assertions passed**, static data audit **0 errors / 16 warnings** (10 story waves, 188 commands / 171 spawns). [Validation run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46642734778)
+- Two CI attempts failed while updating the source test matcher; the matcher was corrected and the final run passed. No gameplay code was rolled back. Android workflow again skipped Unity/APK because no license is configured. [Android run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46642724420)
+- These checks remain source-text assertions; Unity compilation, save/runtime behavior, and device gameplay are not verified.
