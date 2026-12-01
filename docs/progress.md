@@ -181,3 +181,11 @@
 - Commits: `ba59de2` (WaveManager guard), `e62d1fb` (test).
 - Validation is awaiting GitHub Actions for the current branch head; no APK/build was attempted in this change.
 - Completion remains approximately **10%**: no campaign/endless content, Unity migration, or playable build has been verified.
+
+
+## 2026-12-01 campaign-boundary safeguard
+- Review found that `Profile.GoToNextWave` advanced and unlocked the next story index even when it exceeded the selected mode's `maxBaseWave` or the next WaveSchema record/scene was missing. With only 10 authored waves, a victory on Wave 10 could select phantom Wave 11.
+- Changed progression to record completion first, then advance only when the configured campaign boundary and next wave data (including scene) are valid. At the current final authored wave, the completed wave remains selected/replayable and the method logs a clear warning; this is a stopgap, not an end-campaign UI or endless unlock.
+- Added two source-level regression assertions for the configured boundary and record/scene validation order. Unity compilation and runtime progression remain unverified.
+- Commits: `4f13ab4` (Profile), `bf22668` (tests).
+- CI is running on this change. Android build is still license-gated; no APK.
