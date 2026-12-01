@@ -2025,10 +2025,14 @@ public class Profile : Singleton<Profile>
 		if (isEndlessWave && modeData != null && DataBundleRuntime.Instance != null &&
 			modeData.bonusWaveInterval > 0)
 		{
-			int endlessWaveCount = DataBundleRuntime.Instance.GetRecordTableLength(
-				typeof(WaveSchema), modeData.endlessWaves);
-			int endlessBossWaveCount = DataBundleRuntime.Instance.GetRecordTableLength(
-				typeof(WaveSchema), modeData.endlessBonusWaves);
+			int endlessWaveCount = string.IsNullOrEmpty(modeData.endlessWaves)
+				? 0
+				: DataBundleRuntime.Instance.GetRecordTableLength(
+					typeof(WaveSchema), modeData.endlessWaves);
+			int endlessBossWaveCount = string.IsNullOrEmpty(modeData.endlessBonusWaves)
+				? 0
+				: DataBundleRuntime.Instance.GetRecordTableLength(
+					typeof(WaveSchema), modeData.endlessBonusWaves);
 			bool isBossWave = nextWaveIndex % modeData.bonusWaveInterval == 0;
 			canAdvance = endlessWaveCount > 0 && (!isBossWave || endlessBossWaveCount > 0);
 			if (canAdvance)
