@@ -2010,46 +2010,8 @@ public class Profile : Singleton<Profile>
 			? Singleton<PlayModesManager>.Instance
 			: null;
 		PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
-		int maxBaseWave = (modeData != null && modeData.maxBaseWave > 0)
-			? modeData.maxBaseWave
-			: completedWave;
-
-		bool isEndlessWave = nextWaveIndex > maxBaseWave;
-		bool canAdvance = !isEndlessWave;
-		int expectedRecordIndex = nextWaveIndex;
-
-		// The authored campaign is followed by endless data in the existing
-		// play-mode design. Only enter/continue it when its normal table, boss
-		// cadence, and any scheduled boss table are valid; otherwise avoid the
-		// GetWaveData fallback from silently replaying the last story record.
-		if (isEndlessWave && modeData != null && DataBundleRuntime.Instance != null &&
-			modeData.bonusWaveInterval > 0)
-		{
-			int endlessWaveCount = string.IsNullOrEmpty(modeData.endlessWaves)
-				? 0
-				: DataBundleRuntime.Instance.GetRecordTableLength(
-					typeof(WaveSchema), modeData.endlessWaves);
-			int endlessBossWaveCount = string.IsNullOrEmpty(modeData.endlessBonusWaves)
-				? 0
-				: DataBundleRuntime.Instance.GetRecordTableLength(
-					typeof(WaveSchema), modeData.endlessBonusWaves);
-			bool isBossWave = nextWaveIndex % modeData.bonusWaveInterval == 0;
-			canAdvance = endlessWaveCount > 0 && (!isBossWave || endlessBossWaveCount > 0);
-			if (canAdvance)
-			{
-				expectedRecordIndex = isBossWave
-					? (nextWaveIndex / modeData.bonusWaveInterval) % endlessBossWaveCount + 1
-					: (nextWaveIndex - 1) % endlessWaveCount + 1;
-			}
-		}
-
-		WaveSchema nextWaveData = null;
-		if (canAdvance)
-		{
-			nextWaveData = WaveManager.GetWaveData(nextWaveIndex, waveTypeToPlay);
-			canAdvance = nextWaveData != null && nextWaveData.index == expectedRecordIndex &&
-				!string.IsNullOrEmpty(nextWaveData.scene);
-		}
+		WaveSchema nextWaveData;
+		bool canAdvance = TryGetNextWaveForProgression(nextWaveIndex, modeData, out nextWaveData);
 
 		IncrementWaveCompletionCount(completedWave);
 		if (canAdvance)
@@ -2080,7 +2042,6 @@ public class Profile : Singleton<Profile>
 
 		Save();
 	}
-
 	private void CalcHighestWave()
 	{
 		mHighestUnlockedWave = 1;
@@ -2312,13 +2273,26 @@ public class Profile : Singleton<Profile>
 			}
 		}
 		CalcHighestWave();
-		// The campaign boundary is data-driven. The old hard-coded 50-wave
-		// check became stale when Kaizen changed the authored story length.
+		// Move the save into endless only when its first post-campaign
+		// record is actually available; otherwise keep the final story wave.
 		int finalStoryWave = maxBaseWave;
 		if (finalStoryWave > 0 && highestUnlockedWave == finalStoryWave &&
 			HasWaveBeenCompleted(finalStoryWave))
 		{
-			CurrentStoryWave = finalStoryWave + 1;
+			PlayModesManager modesManager = Singleton<PlayModesManager>.Exists
+				? Singleton<PlayModesManager>.Instance
+				: null;
+			PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
+			WaveSchema firstEndlessWave;
+			if (TryGetNextWaveForProgression(finalStoryWave + 1, modeData, out firstEndlessWave))
+			{
+				CurrentStoryWave = finalStoryWave + 1;
+			}
+			else
+			{
+				Debug.LogWarning("Final story wave is complete, but endless data is unavailable; keeping Wave " +
+					finalStoryWave + " selected.");
+			}
 		}
 		SingletonSpawningMonoBehaviour<GluiPersistentDataCache>.Instance.Save("coins", StringUtils.FormatAmountString(Singleton<Profile>.Instance.coins));
 		SingletonSpawningMonoBehaviour<GluiPersistentDataCache>.Instance.Save("revivePotion", StringUtils.FormatAmountString(Singleton<Profile>.Instance.GetNumPotions("revivePotion")));
@@ -2351,6 +2325,45 @@ public class Profile : Singleton<Profile>
 		}
 	}
 
+	private bool TryGetNextWaveForProgression(int waveIndex, PlayModeSchema modeData, out WaveSchema waveData)
+	{
+		waveData = null;
+		if (modeData == null || modeData.maxBaseWave <= 0)
+		{
+			return false;
+		}
+
+		int expectedRecordIndex = waveIndex;
+		if (waveIndex > modeData.maxBaseWave)
+		{
+			DataBundleRuntime runtime = DataBundleRuntime.Instance;
+			if (runtime == null || modeData.bonusWaveInterval <= 0)
+			{
+				return false;
+			}
+
+			int endlessWaveCount = string.IsNullOrEmpty(modeData.endlessWaves)
+				? 0
+				: runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessWaves);
+			int endlessBossWaveCount = string.IsNullOrEmpty(modeData.endlessBonusWaves)
+				? 0
+				: runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessBonusWaves);
+			bool isBossWave = waveIndex % modeData.bonusWaveInterval == 0;
+			if (endlessWaveCount <= 0 || (isBossWave && endlessBossWaveCount <= 0))
+			{
+				return false;
+			}
+
+			expectedRecordIndex = isBossWave
+				? (waveIndex / modeData.bonusWaveInterval) % endlessBossWaveCount + 1
+				: (waveIndex - 1) % endlessWaveCount + 1;
+		}
+
+		waveData = WaveManager.GetWaveData(waveIndex, waveTypeToPlay);
+		return waveData != null && waveData.index == expectedRecordIndex &&
+			!string.IsNullOrEmpty(waveData.scene);
+	}
+
 	private int ValidateWaveIndex(int index)
 	{
 		if (index < 1)
@@ -2361,13 +2374,32 @@ public class Profile : Singleton<Profile>
 		{
 			index = 1;
 		}
-		else if (string.IsNullOrEmpty(Singleton<PlayModesManager>.Instance.selectedModeData.endlessWaves) && string.IsNullOrEmpty(Singleton<PlayModesManager>.Instance.selectedModeData.endlessBonusWaves))
+		else
 		{
-			string item = index.ToString();
-			List<string> recordKeys = DataBundleRuntime.Instance.GetRecordKeys(typeof(WaveSchema), Singleton<PlayModesManager>.Instance.selectedModeData.waves.RecordTable, false);
-			if (!recordKeys.Contains(item))
+			PlayModesManager modesManager = Singleton<PlayModesManager>.Exists
+				? Singleton<PlayModesManager>.Instance
+				: null;
+			PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
+			DataBundleRuntime runtime = DataBundleRuntime.Instance;
+			bool hasEndlessTable = modeData != null && runtime != null &&
+				!string.IsNullOrEmpty(modeData.endlessWaves) &&
+				runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessWaves) > 0;
+			if (!hasEndlessTable && modeData != null && runtime != null)
 			{
-				index = 1;
+				List<string> recordKeys = runtime.GetRecordKeys(typeof(WaveSchema), modeData.waves.RecordTable, false);
+				if (!recordKeys.Contains(index.ToString()))
+				{
+					// When endless data is unavailable, keep a completed save at
+					// the last authored story wave instead of resetting it to Wave 1.
+					if (index > modeData.maxBaseWave && recordKeys.Contains(modeData.maxBaseWave.ToString()))
+					{
+						index = modeData.maxBaseWave;
+					}
+					else
+					{
+						index = 1;
+					}
+				}
 			}
 		}
 		return index;
