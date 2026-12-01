@@ -170,7 +170,7 @@ PROFILE_TEXT = PROFILE_SOURCE.read_text(encoding="utf-8")
 
 
 def profile_method_body(method_name):
-    match = re.search(r"\\b(?:public|private|protected)\\s+[\\w<>\\[\\]]+\\s+" + re.escape(method_name) + r"\\s*\\([^)]*\\)\\s*\\{", PROFILE_TEXT)
+    match = re.search(r"\b(?:public|private|protected)\s+[\w<>\[\]]+\s+" + re.escape(method_name) + r"\s*\([^)]*\)\s*\{", PROFILE_TEXT)
     if not match:
         raise AssertionError(f"Profile method {method_name} was not found.")
     start = match.end() - 1
