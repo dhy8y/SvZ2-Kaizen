@@ -196,3 +196,9 @@
 - The first validation run on the code commit failed because one existing source assertion still expected the old `WaveSchema nextWaveData = ...` declaration. The test was updated for the new guarded lookup and the final run passed; no gameplay code rollback was needed.
 - Android workflow completed with an explicit notice and skipped Unity compilation and APK upload because `UNITY_LICENSE` is absent. [Android run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46641650872)
 - These are Python source assertions and text-schema checks only. Unity import/compile, in-game progression, Android APK and device testing remain unverified.
+
+
+## 2026-12-01 endless-transition correction
+- Follow-up review of `WaveManager.GetWaveData` confirmed that the intended single-player progression continues past `maxBaseWave` into endless records; the earlier hard stop would have blocked that transition if endless data were later restored.
+- Refined `Profile.GoToNextWave`: base story records remain bounded by `maxBaseWave`, but post-campaign advancement is allowed only if the endless table exists, the bonus interval is positive, a boss table exists when a boss is scheduled, and the selected record's index/scene match the expected entry. With the current missing tables, Wave 10 remains selected/replayable. This prevents silently falling back to Wave 10 while preserving a future endless continuation.
+- Replaced the progression assertions with three checks for story/endless boundary behavior and expected record selection. Validation is pending; source-level tests do not prove runtime save behavior.
