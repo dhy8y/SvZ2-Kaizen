@@ -2014,15 +2014,37 @@ public class Profile : Singleton<Profile>
 			? modeData.maxBaseWave
 			: completedWave;
 
-		// Do not unlock a phantom wave at the end of the currently authored
-		// campaign. Advance only after both the configured boundary and record
-		// data (including its scene) have been verified.
-		bool canAdvance = nextWaveIndex <= maxBaseWave;
+		bool isEndlessWave = nextWaveIndex > maxBaseWave;
+		bool canAdvance = !isEndlessWave;
+		int expectedRecordIndex = nextWaveIndex;
+
+		// The authored campaign is followed by endless data in the existing
+		// play-mode design. Only enter/continue it when its normal table, boss
+		// cadence, and any scheduled boss table are valid; otherwise avoid the
+		// GetWaveData fallback from silently replaying the last story record.
+		if (isEndlessWave && modeData != null && DataBundleRuntime.Instance != null &&
+			modeData.bonusWaveInterval > 0)
+		{
+			int endlessWaveCount = DataBundleRuntime.Instance.GetRecordTableLength(
+				typeof(WaveSchema), modeData.endlessWaves);
+			int endlessBossWaveCount = DataBundleRuntime.Instance.GetRecordTableLength(
+				typeof(WaveSchema), modeData.endlessBonusWaves);
+			bool isBossWave = nextWaveIndex % modeData.bonusWaveInterval == 0;
+			canAdvance = endlessWaveCount > 0 && (!isBossWave || endlessBossWaveCount > 0);
+			if (canAdvance)
+			{
+				expectedRecordIndex = isBossWave
+					? (nextWaveIndex / modeData.bonusWaveInterval) % endlessBossWaveCount + 1
+					: (nextWaveIndex - 1) % endlessWaveCount + 1;
+			}
+		}
+
 		WaveSchema nextWaveData = null;
 		if (canAdvance)
 		{
 			nextWaveData = WaveManager.GetWaveData(nextWaveIndex, waveTypeToPlay);
-			canAdvance = nextWaveData != null && !string.IsNullOrEmpty(nextWaveData.scene);
+			canAdvance = nextWaveData != null && nextWaveData.index == expectedRecordIndex &&
+				!string.IsNullOrEmpty(nextWaveData.scene);
 		}
 
 		IncrementWaveCompletionCount(completedWave);
@@ -2040,8 +2062,8 @@ public class Profile : Singleton<Profile>
 		}
 		else
 		{
-			Debug.LogWarning("Story progression stopped after wave " + completedWave +
-				": the next wave is beyond maxBaseWave or has no valid wave/scene data. " +
+			Debug.LogWarning("Progression stopped after wave " + completedWave +
+				": the next story/endless record or scene is not available. " +
 				"The completed wave remains selected and replayable.");
 		}
 
