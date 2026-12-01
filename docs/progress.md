@@ -202,3 +202,11 @@
 - Follow-up review of `WaveManager.GetWaveData` confirmed that the intended single-player progression continues past `maxBaseWave` into endless records; the earlier hard stop would have blocked that transition if endless data were later restored.
 - Refined `Profile.GoToNextWave`: base story records remain bounded by `maxBaseWave`, but post-campaign advancement is allowed only if the endless table exists, the bonus interval is positive, a boss table exists when a boss is scheduled, and the selected record's index/scene match the expected entry. With the current missing tables, Wave 10 remains selected/replayable. This prevents silently falling back to Wave 10 while preserving a future endless continuation.
 - Replaced the progression assertions with three checks for story/endless boundary behavior and expected record selection. Validation is pending; source-level tests do not prove runtime save behavior.
+
+
+## 2026-12-01 final progression/CI follow-up
+- Refined the progression guard to preserve the intended transition into endless after `maxBaseWave`: endless continuation now requires a non-empty normal endless table, a positive boss interval, and a non-empty boss table on scheduled boss levels. Null/empty table references are checked before querying record counts. The loaded record index and scene are verified to prevent the existing lookup fallback from selecting the final story record silently.
+- Final head `4ab4069`: **21 source-level tests passed**, data audit **0 errors / 16 warnings** (10 story waves, 188 commands / 171 spawns). [Validation run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46642170570)
+- Two earlier runs failed on outdated progression test assertions; the tests were updated to reflect the revised endless-aware guard. Final CI is green. These tests are still source assertions, not a Unity compile/runtime test.
+- Android CI completed with its license notice and skipped Unity build/APK artifact because `UNITY_LICENSE` is absent. [Android run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46642152967)
+- Security cleanup PR #2 remains open; the signing-keystore file is still present on the default branch. Do not use it; owner should merge cleanup and rotate/revoke if the key was used. Git history still requires separate remediation.
