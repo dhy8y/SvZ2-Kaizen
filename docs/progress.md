@@ -189,3 +189,10 @@
 - Added two source-level regression assertions for the configured boundary and record/scene validation order. Unity compilation and runtime progression remain unverified.
 - Commits: `4f13ab4` (Profile), `bf22668` (tests).
 - CI is running on this change. Android build is still license-gated; no APK.
+
+
+## 2026-12-01 validation result
+- Latest head `4ea26d1`: GitHub Actions passed **20 source-level regression tests** and static wave/data audit **0 errors / 16 warnings**. [Validation run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46641660656)
+- The first validation run on the code commit failed because one existing source assertion still expected the old `WaveSchema nextWaveData = ...` declaration. The test was updated for the new guarded lookup and the final run passed; no gameplay code rollback was needed.
+- Android workflow completed with an explicit notice and skipped Unity compilation and APK upload because `UNITY_LICENSE` is absent. [Android run](https://github.com/dhy8y/SvZ2-Kaizen/actions/runs/46641650872)
+- These are Python source assertions and text-schema checks only. Unity import/compile, in-game progression, Android APK and device testing remain unverified.
