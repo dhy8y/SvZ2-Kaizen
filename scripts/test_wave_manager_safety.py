@@ -213,6 +213,8 @@ class ProfileProgressionSourceTests(unittest.TestCase):
         self.assertLess(normal_count, lookup)
         self.assertLess(boss_guard, lookup)
         self.assertIn("modeData.bonusWaveInterval > 0", body)
+        self.assertIn("string.IsNullOrEmpty(modeData.endlessWaves)", body)
+        self.assertIn("string.IsNullOrEmpty(modeData.endlessBonusWaves)", body)
         self.assertIn("expectedRecordIndex = isBossWave", body)
 
     def test_next_wave_record_index_and_scene_are_validated_before_advancing(self):
