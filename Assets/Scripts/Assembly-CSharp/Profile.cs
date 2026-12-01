@@ -2004,17 +2004,45 @@ public class Profile : Singleton<Profile>
 	{
 		if (IsInMultiplayerWave || IsInDailyChallenge) return;
 
-		IncrementWaveCompletionCount(CurrentStoryWave);
-		CurrentStoryWave++;
-		SetIsWaveUnlocked(CurrentStoryWave, true);
-		WaveSchema nextWaveData = WaveManager.GetWaveData(CurrentStoryWave, waveTypeToPlay);
-		if (nextWaveData != null && !DataBundleRecordKey.IsNullOrEmpty(nextWaveData.recommendedHero))
+		int completedWave = CurrentStoryWave;
+		int nextWaveIndex = completedWave + 1;
+		PlayModesManager modesManager = Singleton<PlayModesManager>.Exists
+			? Singleton<PlayModesManager>.Instance
+			: null;
+		PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
+		int maxBaseWave = (modeData != null && modeData.maxBaseWave > 0)
+			? modeData.maxBaseWave
+			: completedWave;
+
+		// Do not unlock a phantom wave at the end of the currently authored
+		// campaign. Advance only after both the configured boundary and record
+		// data (including its scene) have been verified.
+		bool canAdvance = nextWaveIndex <= maxBaseWave;
+		WaveSchema nextWaveData = null;
+		if (canAdvance)
 		{
-			CurrentHeroId = nextWaveData.recommendedHero.Key;
+			nextWaveData = WaveManager.GetWaveData(nextWaveIndex, waveTypeToPlay);
+			canAdvance = nextWaveData != null && !string.IsNullOrEmpty(nextWaveData.scene);
+		}
+
+		IncrementWaveCompletionCount(completedWave);
+		if (canAdvance)
+		{
+			CurrentStoryWave = nextWaveIndex;
+			if (!DataBundleRecordKey.IsNullOrEmpty(nextWaveData.recommendedHero))
+			{
+				CurrentHeroId = nextWaveData.recommendedHero.Key;
+			}
+			else
+			{
+				Debug.LogWarning("Next wave has no valid recommended hero; keeping the current hero selection.");
+			}
 		}
 		else
 		{
-			Debug.LogWarning("Next wave has no valid recommended hero; keeping the current hero selection.");
+			Debug.LogWarning("Story progression stopped after wave " + completedWave +
+				": the next wave is beyond maxBaseWave or has no valid wave/scene data. " +
+				"The completed wave remains selected and replayable.");
 		}
 
 		var wavePlayed = Singleton<PlayStatistics>.Instance.data.wavePlayed;
