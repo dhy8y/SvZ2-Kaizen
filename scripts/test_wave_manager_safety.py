@@ -193,11 +193,26 @@ class ProfileProgressionSourceTests(unittest.TestCase):
         self.assertNotRegex(body, r"highestUnlockedWave\s*==\s*50")
 
 
-    def test_next_wave_keeps_current_hero_when_recommendation_is_missing(self):
+    def test_story_progression_stops_at_configured_campaign_boundary(self):
         body = profile_method_body("GoToNextWave")
-        self.assertIn("WaveSchema nextWaveData = WaveManager.GetWaveData", body)
-        self.assertIn("nextWaveData != null && !DataBundleRecordKey.IsNullOrEmpty(nextWaveData.recommendedHero)", body)
-        self.assertIn("keeping the current hero selection", body)
+        self.assertIn("int completedWave = CurrentStoryWave;", body)
+        self.assertIn("int nextWaveIndex = completedWave + 1;", body)
+        self.assertIn("int maxBaseWave", body)
+        self.assertIn("bool canAdvance = nextWaveIndex <= maxBaseWave;", body)
+        self.assertIn("Story progression stopped after wave", body)
+        advance = body.index("CurrentStoryWave = nextWaveIndex;")
+        gate = body.index("if (canAdvance)")
+        self.assertLess(gate, advance)
+        self.assertNotIn("CurrentStoryWave++;", body)
+
+    def test_story_progression_requires_next_wave_record_and_scene(self):
+        body = profile_method_body("GoToNextWave")
+        lookup = body.index("WaveManager.GetWaveData(nextWaveIndex, waveTypeToPlay)")
+        validation = body.index("nextWaveData != null && !string.IsNullOrEmpty(nextWaveData.scene)")
+        advance = body.index("CurrentStoryWave = nextWaveIndex;")
+        self.assertLess(lookup, validation)
+        self.assertLess(validation, advance)
+        self.assertIn("The completed wave remains selected and replayable", body)
 
 if __name__ == "__main__":
     unittest.main()
