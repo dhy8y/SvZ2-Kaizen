@@ -193,26 +193,35 @@ class ProfileProgressionSourceTests(unittest.TestCase):
         self.assertNotRegex(body, r"highestUnlockedWave\s*==\s*50")
 
 
-    def test_story_progression_stops_at_configured_campaign_boundary(self):
+    def test_progression_checks_campaign_boundary_before_endless(self):
         body = profile_method_body("GoToNextWave")
         self.assertIn("int completedWave = CurrentStoryWave;", body)
         self.assertIn("int nextWaveIndex = completedWave + 1;", body)
         self.assertIn("int maxBaseWave", body)
-        self.assertIn("bool canAdvance = nextWaveIndex <= maxBaseWave;", body)
-        self.assertIn("Story progression stopped after wave", body)
-        advance = body.index("CurrentStoryWave = nextWaveIndex;")
-        gate = body.index("if (canAdvance)")
-        self.assertLess(gate, advance)
+        self.assertIn("bool isEndlessWave = nextWaveIndex > maxBaseWave;", body)
+        self.assertIn("bool canAdvance = !isEndlessWave;", body)
+        self.assertIn("The completed wave remains selected and replayable", body)
         self.assertNotIn("CurrentStoryWave++;", body)
 
-    def test_story_progression_requires_next_wave_record_and_scene(self):
+    def test_endless_progression_requires_normal_table_and_scheduled_boss_table(self):
+        body = profile_method_body("GoToNextWave")
+        endless_guard = body.index("if (isEndlessWave && modeData != null")
+        normal_count = body.index("endlessWaveCount > 0", endless_guard)
+        boss_guard = body.index("!isBossWave || endlessBossWaveCount > 0", endless_guard)
+        lookup = body.index("WaveManager.GetWaveData(nextWaveIndex, waveTypeToPlay)")
+        self.assertLess(endless_guard, normal_count)
+        self.assertLess(normal_count, lookup)
+        self.assertLess(boss_guard, lookup)
+        self.assertIn("modeData.bonusWaveInterval > 0", body)
+        self.assertIn("expectedRecordIndex = isBossWave", body)
+
+    def test_next_wave_record_index_and_scene_are_validated_before_advancing(self):
         body = profile_method_body("GoToNextWave")
         lookup = body.index("WaveManager.GetWaveData(nextWaveIndex, waveTypeToPlay)")
-        validation = body.index("nextWaveData != null && !string.IsNullOrEmpty(nextWaveData.scene)")
+        validation = body.index("nextWaveData.index == expectedRecordIndex")
         advance = body.index("CurrentStoryWave = nextWaveIndex;")
         self.assertLess(lookup, validation)
         self.assertLess(validation, advance)
-        self.assertIn("The completed wave remains selected and replayable", body)
 
 if __name__ == "__main__":
     unittest.main()
