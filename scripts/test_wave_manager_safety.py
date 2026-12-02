@@ -240,5 +240,23 @@ class ProfileProgressionSourceTests(unittest.TestCase):
         reset = body.index("index = 1;", clamp)
         self.assertLess(clamp, reset)
 
+
+INGAME_SOURCE = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/InGameImpl.cs"
+INGAME_TEXT = INGAME_SOURCE.read_text(encoding="utf-8")
+
+
+class InGameImplPreloadSafetyTests(unittest.TestCase):
+    def test_corruption_preload_skips_missing_and_malformed_swap_records(self):
+        body = method_body("InitializeWaveManager", INGAME_TEXT)
+        self.assertIn("swapData != null ? swapData.Data : null", body)
+        self.assertIn("swapSchemas == null || swapSchemas.Length == 0", body)
+        self.assertIn("swapSchema == null", body)
+        self.assertIn("DataBundleRecordKey.IsNullOrEmpty(swapSchema.helperSwapFrom)", body)
+        self.assertIn("DataBundleRecordKey.IsNullOrEmpty(swapSchema.enemySwapTo)", body)
+        self.assertIn("selectedHelpers != null && selectedHelpers.Contains(helperId)", body)
+        self.assertIn("adhocHelpers != null && adhocHelpers.Contains(helperId)", body)
+        self.assertIn("!allEnemyKeys.Contains(enemyId)", body)
+        self.assertLess(body.index("if (swapSchema == null"), body.index("string helperId ="))
+
 if __name__ == "__main__":
     unittest.main()
