@@ -577,16 +577,38 @@ public class InGameImpl : WeakGlobalMonoBehavior<InGameImpl>
 			allEnemyKeys = new List<string>(mWaveManager.allDifferentEnemies);
 			if (mWaveManager.HasCorruptionEnemy())
 			{
-				DataBundleTableHandle<HelperEnemySwapSchema> swapData = WeakGlobalInstance<WaveManager>.Instance.GetHelperSwapData();
-				HelperEnemySwapSchema[] swapSchemas = swapData.Data;
+				DataBundleTableHandle<HelperEnemySwapSchema> swapData = mWaveManager.GetHelperSwapData();
+				HelperEnemySwapSchema[] swapSchemas = swapData != null ? swapData.Data : null;
 				List<string> selectedHelpers = ProfileData.GetSelectedHelpers();
-				HelperEnemySwapSchema[] array3 = swapSchemas;
-				foreach (HelperEnemySwapSchema swapSchema2 in array3)
+				if (swapSchemas == null || swapSchemas.Length == 0)
 				{
-					string swapFromKey2 = swapSchema2.helperSwapFrom.Key.ToString();
-					if (selectedHelpers.Contains(swapFromKey2) || adhocHelpers.Contains(swapFromKey2))
+					Debug.LogWarning("Corruption enemies are present, but helper-to-enemy swap data is unavailable. No corruption variants will be preloaded.");
+				}
+				else
+				{
+					foreach (HelperEnemySwapSchema swapSchema in swapSchemas)
 					{
-						allEnemyKeys.Add(swapSchema2.enemySwapTo.Key.ToString());
+						if (swapSchema == null ||
+							DataBundleRecordKey.IsNullOrEmpty(swapSchema.helperSwapFrom) ||
+							DataBundleRecordKey.IsNullOrEmpty(swapSchema.enemySwapTo))
+						{
+							continue;
+						}
+
+						string helperId = swapSchema.helperSwapFrom.Key;
+						string enemyId = swapSchema.enemySwapTo.Key;
+						if (string.IsNullOrEmpty(helperId) || string.IsNullOrEmpty(enemyId))
+						{
+							continue;
+						}
+
+						bool helperIsSelected =
+							(selectedHelpers != null && selectedHelpers.Contains(helperId)) ||
+							(adhocHelpers != null && adhocHelpers.Contains(helperId));
+						if (helperIsSelected && !allEnemyKeys.Contains(enemyId))
+						{
+							allEnemyKeys.Add(enemyId);
+						}
 					}
 				}
 			}
