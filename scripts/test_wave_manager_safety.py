@@ -12,6 +12,8 @@ SOURCE = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/W
 TEXT = SOURCE.read_text(encoding="utf-8")
 SPAWN_SOURCE = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/WaveSpawnManager.cs"
 SPAWN_TEXT = SPAWN_SOURCE.read_text(encoding="utf-8")
+IN_GAME_SOURCE = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/InGameImpl.cs"
+IN_GAME_TEXT = IN_GAME_SOURCE.read_text(encoding="utf-8")
 
 
 def method_body(method_name, source_text=TEXT):
@@ -29,6 +31,16 @@ def method_body(method_name, source_text=TEXT):
                 return source_text[start:index + 1]
     raise AssertionError(f"Method {method_name} has unbalanced braces.")
 
+
+class WaveManagerSpawnSafetyTests(unittest.TestCase):
+    def test_win_registration_banks_when_available_and_always_advances(self):
+        body = method_body("RegisterWin", IN_GAME_TEXT)
+        self.assertIn("CollectableManager collectableManager = WeakGlobalInstance<CollectableManager>.Instance;", body)
+        self.assertIn("if (collectableManager != null)", body)
+        self.assertIn("collectableManager.BankAllResources();", body)
+        self.assertIn("Cannot bank wave spoils", body)
+        self.assertLess(body.index("if (collectableManager != null)"), body.index("ProfileData.GoToNextWave();"))
+        self.assertEqual(body.count("ProfileData.GoToNextWave();"), 1)
 
 class WaveManagerSpawnSafetyTests(unittest.TestCase):
     def test_random_enemy_pool_is_checked_and_last_item_is_reachable(self):
