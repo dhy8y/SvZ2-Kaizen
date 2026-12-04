@@ -242,3 +242,12 @@
 - No reward IDs were attached to waves and no reward amounts were changed: the existing data does not establish which records the author intended to assign to each current wave, and several rewards describe waves beyond the available campaign. Assigning them would invent progression/balance.
 - Next safe implementation step is to recover/verify the intended reward-to-wave mapping and the correct present/unlock APIs before enabling additional reward fields. Until then, preserve the current empty references and explicitly report that wave rewards are not wired.
 - No Unity compile/runtime test or APK was produced in this run; the audit is based on the checked-in text data and source.
+
+
+## 2026-12-04 win-settlement null-safety follow-up
+- Re-inspected the current branch source rather than relying on prior summaries. Found a remaining null dereference in `InGameImpl.RegisterWin()`: after conditionally granting wave rewards, it unconditionally called `WeakGlobalInstance<CollectableManager>.Instance.BankAllResources()`. If the manager was unavailable, the win coroutine could throw before `ProfileData.GoToNextWave()`, leaving progression unadvanced.
+- Changed `RegisterWin()` to cache and null-check the collectable manager, log a warning when banking cannot occur, and still execute the campaign progression call exactly once. Existing reward banking behavior is unchanged when the manager exists; this does not invent or alter reward amounts.
+- Added a source-level regression test in `scripts/test_wave_manager_safety.py` that asserts the null guard, banking call, warning, and progression ordering. The existing CI workflow runs this test script.
+- Validation in this run: source inspection and exact-block replacement checks passed. GitHub Actions result for the new head is pending/not yet observed; no local Unity compile, runtime test, or APK is claimed.
+- Commits: `1ebefbb` (win settlement guard), `bce7bc5` (regression test).
+- Remaining: reward/present processing is still intentionally commented out; current wave reward fields are blank on the ten authored waves. Do not activate those fields or assign reward records without author-supported mapping and gameplay review.
