@@ -1414,11 +1414,23 @@ public class InGameImpl : WeakGlobalMonoBehavior<InGameImpl>
 
 	private void RegisterWin()
 	{
-		if (WeakGlobalInstance<WaveManager>.Instance != null)
+		WaveManager waveManager = WeakGlobalInstance<WaveManager>.Instance;
+		if (waveManager != null)
 		{
-			WeakGlobalInstance<WaveManager>.Instance.AddSpecialRewardsToCollectables();
+			waveManager.AddSpecialRewardsToCollectables();
 		}
-		WeakGlobalInstance<CollectableManager>.Instance.BankAllResources();
+
+		CollectableManager collectableManager = WeakGlobalInstance<CollectableManager>.Instance;
+		if (collectableManager != null)
+		{
+			collectableManager.BankAllResources();
+		}
+		else
+		{
+			Debug.LogWarning("Cannot bank wave spoils: CollectableManager is unavailable.");
+		}
+
+		// A missing collection manager must not prevent the campaign save from advancing.
 		ProfileData.GoToNextWave();
 	}
 
