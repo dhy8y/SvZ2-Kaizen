@@ -42,7 +42,6 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         self.assertLess(body.index("if (collectableManager != null)"), body.index("ProfileData.GoToNextWave();"))
         self.assertEqual(body.count("ProfileData.GoToNextWave();"), 1)
 
-class WaveManagerSpawnSafetyTests(unittest.TestCase):
     def test_random_enemy_pool_is_checked_and_last_item_is_reachable(self):
         body = method_body("SpawnRandomEnemy")
         self.assertRegex(body, r"mAllDifferentEnemies\s*==\s*null\s*\|\|\s*mAllDifferentEnemies\.Count\s*==\s*0")
