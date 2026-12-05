@@ -873,20 +873,58 @@ public class Profile : Singleton<Profile>
 		}
 	}
 
-	private void RefreshDailyChallengeHero()
+	private bool HasValidDailyChallengeHeroPool(ProceduralWaveSchema challenge)
+	{
+		if (challenge == null || challenge.possibleHeroes == null ||
+			string.IsNullOrEmpty(challenge.possibleHeroes.RecordTable))
+		{
+			return false;
+		}
+
+		foreach (string recordKey in DataBundleRuntime.Instance.EnumerateRecordKeys(
+			typeof(HeroListSchema), challenge.possibleHeroes.RecordTable))
+		{
+			string heroId = DataBundleRuntime.RecordKey(recordKey);
+			if (Singleton<HeroesDatabase>.Instance[heroId] != null)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private bool RefreshDailyChallengeHero()
 	{
 		DataBundleRecordTable possibleHeroes = dailyChallengeProceduralWaveSchema.possibleHeroes;
 		List<string> list = new List<string>(5);
-		foreach (string item2 in DataBundleRuntime.Instance.EnumerateRecordKeys(typeof(HeroListSchema), possibleHeroes.RecordTable))
+		if (possibleHeroes == null || string.IsNullOrEmpty(possibleHeroes.RecordTable))
+		{
+			return false;
+		}
+
+		foreach (string item2 in DataBundleRuntime.Instance.EnumerateRecordKeys(
+			typeof(HeroListSchema), possibleHeroes.RecordTable))
 		{
 			string item = DataBundleRuntime.RecordKey(item2);
-			list.Add(item);
+			if (Singleton<HeroesDatabase>.Instance[item] != null)
+			{
+				list.Add(item);
+			}
 		}
-		int count = list.Count;
-		int index = dailyRandomizer.NextRange(0, count - 1, this);
+		if (list.Count == 0)
+		{
+			return false;
+		}
+
+		int index = dailyRandomizer.NextRange(0, list.Count - 1, this);
 		string id = list[index];
 		dailyChallengeHeroSchema = Singleton<HeroesDatabase>.Instance[id];
+		if (dailyChallengeHeroSchema == null)
+		{
+			return false;
+		}
 		CurrentHeroId = dailyChallengeHeroSchema.id;
+		return true;
 	}
 
 	private void RefreshDailyChallengeHelpers()
@@ -901,10 +939,18 @@ public class Profile : Singleton<Profile>
 		}
 		DataBundleRecordTable possibleHelpers = dailyChallengeProceduralWaveSchema.possibleHelpers;
 		List<string> list = new List<string>(10);
+		if (possibleHelpers == null || string.IsNullOrEmpty(possibleHelpers.RecordTable))
+		{
+			return;
+		}
 		foreach (string item2 in DataBundleRuntime.Instance.EnumerateRecordKeys(typeof(HelperListSchema), possibleHelpers.RecordTable))
 		{
 			string text = DataBundleRuntime.RecordKey(item2);
 			HelperSchema helperSchema = Singleton<HelpersDatabase>.Instance[text];
+			if (helperSchema == null)
+			{
+				continue;
+			}
 			DataBundleRecordKey requiredHero = helperSchema.requiredHero;
 			if (DataBundleRecordKey.IsNullOrEmpty(requiredHero) || DataBundleRuntime.RecordKey(requiredHero) == dailyChallengeHeroSchema.id)
 			{
@@ -931,6 +977,11 @@ public class Profile : Singleton<Profile>
 			{
 				string id = dailyChallengeHelpers[num2];
 				HelperSchema helperSchema2 = Singleton<HelpersDatabase>.Instance[id];
+				if (helperSchema2 == null)
+				{
+					dailyChallengeHelpers.RemoveAt(num2);
+					continue;
+				}
 				DataBundleRecordKey upgradeAlliesFrom = helperSchema2.upgradeAlliesFrom;
 				bool flag = !DataBundleRecordKey.IsNullOrEmpty(upgradeAlliesFrom);
 				BuffSchema buffSchema = helperSchema2.buffSchema;
@@ -1005,6 +1056,15 @@ public class Profile : Singleton<Profile>
 		return CurrentTime.DayOfYear;
 	}
 
+	private void ClearDailyChallengeData()
+	{
+		dailyChallengeProceduralWaveSchema = null;
+		dailyChallengeHeroSchema = null;
+		dailyChallengeHelpers = null;
+		dailyChallengeAbilities = null;
+		dailyRandomizer = null;
+	}
+
 	public void RefreshDailyChallenge()
 	{
 		if (mRefreshingDailyChallenge)
@@ -1012,68 +1072,116 @@ public class Profile : Singleton<Profile>
 			return;
 		}
 		mRefreshingDailyChallenge = true;
-		if (Singleton<Profile>.Instance.waveTypeToPlay == WaveManager.WaveType.Wave_DailyChallenge)
+		if (Singleton<Profile>.Instance.waveTypeToPlay != WaveManager.WaveType.Wave_DailyChallenge)
 		{
-			int dailyChallengeDaysSinceStart = GetDailyChallengeDaysSinceStart();
-			if (dailyRandomizer == null || dailyRandomizer.seed != dailyChallengeDaysSinceStart)
+			ClearDailyChallengeData();
+			mRefreshingDailyChallenge = false;
+			return;
+		}
+
+		int dailyChallengeDaysSinceStart = GetDailyChallengeDaysSinceStart();
+		if (dailyRandomizer != null && dailyRandomizer.seed == dailyChallengeDaysSinceStart)
+		{
+			mRefreshingDailyChallenge = false;
+			return;
+		}
+
+		ClearDailyChallengeData();
+		DataBundleRecordTable proceduralWaves = new DataBundleRecordTable("ProceduralWaves");
+		if (DataBundleRuntime.Instance.GetRecordTableLength(typeof(WaveSchema), proceduralWaves) <= 0)
+		{
+			Debug.LogWarning("Daily challenge unavailable: the ProceduralWaves table is missing or empty.");
+			mRefreshingDailyChallenge = false;
+			return;
+		}
+
+		dailyRandomizer = new SeededRandomizer(dailyChallengeDaysSinceStart);
+		dailyRandomizer.PushRandomSession(this);
+		DateTime currentTime = CurrentTime;
+		int month = currentTime.Month;
+		int day = currentTime.Day;
+		DataBundleRecordTable dataBundleRecordTable = new DataBundleRecordTable("DailyChallengeSchedule");
+		ProceduralWaveSelectionSchema proceduralWaveSelectionSchema = null;
+		foreach (ProceduralWaveSelectionSchema item in dataBundleRecordTable.EnumerateRecords<ProceduralWaveSelectionSchema>())
+		{
+			int num = DynamicEnum.ToIndex(item.startMonth);
+			if (num >= 0)
 			{
-				dailyRandomizer = new SeededRandomizer(dailyChallengeDaysSinceStart);
-				dailyRandomizer.PushRandomSession(this);
-				DateTime currentTime = CurrentTime;
-				int month = currentTime.Month;
-				int day = currentTime.Day;
-				DataBundleRecordTable dataBundleRecordTable = new DataBundleRecordTable("DailyChallengeSchedule");
-				ProceduralWaveSelectionSchema proceduralWaveSelectionSchema = null;
-				foreach (ProceduralWaveSelectionSchema item in dataBundleRecordTable.EnumerateRecords<ProceduralWaveSelectionSchema>())
-				{
-					int num = DynamicEnum.ToIndex(item.startMonth);
-					if (num >= 0)
-					{
-						num++;
-					}
-					int num2 = DynamicEnum.ToIndex(item.endMonth);
-					if (num2 >= 0)
-					{
-						num2++;
-					}
-					if (month >= num && month <= num2 && day >= item.startDay && day <= item.endDay)
-					{
-						proceduralWaveSelectionSchema = item;
-					}
-				}
-				DataBundleRecordTable proceduralWavePool = proceduralWaveSelectionSchema.proceduralWavePool;
-				ProceduralWaveListSchema[] array = proceduralWavePool.InitializeRecords<ProceduralWaveListSchema>();
-				List<ProceduralWaveSchema> list = new List<ProceduralWaveSchema>();
-				ProceduralWaveListSchema[] array2 = array;
-				foreach (ProceduralWaveListSchema proceduralWaveListSchema in array2)
-				{
-					ProceduralWaveSchema proceduralWaveSchema = proceduralWaveListSchema.proceduralWave.InitializeRecord<ProceduralWaveSchema>();
-					if (!proceduralWaveSchema.disabled)
-					{
-						list.Add(proceduralWaveSchema);
-					}
-				}
-				dailyChallengeProceduralWaveSchema = list[dailyChallengeDaysSinceStart % list.Count];
-				RefreshDailyChallengeHero();
-				RefreshDailyChallengeHelpers();
-				RefreshDailyChallengeAbilities();
-				RefreshDailyChallengeEnemies();
-				dailyRandomizer.PopRandomSession(this);
+				num++;
+			}
+			int num2 = DynamicEnum.ToIndex(item.endMonth);
+			if (num2 >= 0)
+			{
+				num2++;
+			}
+			if (month >= num && month <= num2 && day >= item.startDay && day <= item.endDay)
+			{
+				proceduralWaveSelectionSchema = item;
 			}
 		}
-		else
+
+		if (proceduralWaveSelectionSchema == null)
 		{
-			dailyChallengeProceduralWaveSchema = null;
-			dailyChallengeHeroSchema = null;
-			dailyChallengeHelpers.Clear();
-			dailyChallengeHelpers = null;
-			dailyChallengeAbilities.Clear();
-			dailyChallengeAbilities = null;
-			dailyRandomizer = null;
+			Debug.LogWarning("Daily challenge unavailable: no schedule entry matches today's date.");
+			dailyRandomizer.PopRandomSession(this);
+			ClearDailyChallengeData();
+			mRefreshingDailyChallenge = false;
+			return;
 		}
+
+		DataBundleRecordTable proceduralWavePool = proceduralWaveSelectionSchema.proceduralWavePool;
+		ProceduralWaveListSchema[] array = proceduralWavePool.InitializeRecords<ProceduralWaveListSchema>();
+		List<ProceduralWaveSchema> list = new List<ProceduralWaveSchema>();
+		if (array != null)
+		{
+			foreach (ProceduralWaveListSchema proceduralWaveListSchema in array)
+			{
+				if (proceduralWaveListSchema == null ||
+					DataBundleRecordKey.IsNullOrEmpty(proceduralWaveListSchema.proceduralWave))
+				{
+					continue;
+				}
+				ProceduralWaveSchema proceduralWaveSchema = proceduralWaveListSchema.proceduralWave.InitializeRecord<ProceduralWaveSchema>();
+				if (proceduralWaveSchema == null || proceduralWaveSchema.disabled ||
+					DataBundleRecordKey.IsNullOrEmpty(proceduralWaveSchema.wave) ||
+					!HasValidDailyChallengeHeroPool(proceduralWaveSchema))
+				{
+					continue;
+				}
+				WaveSchema challengeWave = WaveSchema.Initialize(proceduralWaveSchema.wave);
+				if (challengeWave == null || challengeWave.Commands == null || challengeWave.Commands.Length == 0 ||
+					string.IsNullOrEmpty(challengeWave.scene))
+				{
+					continue;
+				}
+				list.Add(proceduralWaveSchema);
+			}
+		}
+
+		if (list.Count == 0)
+		{
+			Debug.LogWarning("Daily challenge unavailable: the selected pool contains no enabled challenges with valid wave data.");
+			dailyRandomizer.PopRandomSession(this);
+			ClearDailyChallengeData();
+			mRefreshingDailyChallenge = false;
+			return;
+		}
+
+		dailyChallengeProceduralWaveSchema = list[dailyChallengeDaysSinceStart % list.Count];
+		if (!RefreshDailyChallengeHero())
+		{
+			Debug.LogWarning("Daily challenge unavailable: the selected challenge has no valid active hero.");
+			dailyRandomizer.PopRandomSession(this);
+			ClearDailyChallengeData();
+			mRefreshingDailyChallenge = false;
+			return;
+		}
+		RefreshDailyChallengeHelpers();
+		RefreshDailyChallengeAbilities();
+		RefreshDailyChallengeEnemies();
+		dailyRandomizer.PopRandomSession(this);
 		mRefreshingDailyChallenge = false;
 	}
-
 	public static IEnumerator CheckForUpdates()
 	{
 		SingletonSpawningMonoBehaviour<UpdateSystem>.Instance.DataBundlesModified = false;
@@ -1896,10 +2004,34 @@ public class Profile : Singleton<Profile>
 	{
 		if (IsInMultiplayerWave || IsInDailyChallenge) return;
 
-		IncrementWaveCompletionCount(CurrentStoryWave);
-		CurrentStoryWave++;
-		SetIsWaveUnlocked(CurrentStoryWave, true);
-		CurrentHeroId = WaveManager.GetWaveData(CurrentStoryWave, waveTypeToPlay).recommendedHero.Key;
+		int completedWave = CurrentStoryWave;
+		int nextWaveIndex = completedWave + 1;
+		PlayModesManager modesManager = Singleton<PlayModesManager>.Exists
+			? Singleton<PlayModesManager>.Instance
+			: null;
+		PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
+		WaveSchema nextWaveData;
+		bool canAdvance = TryGetNextWaveForProgression(nextWaveIndex, modeData, out nextWaveData);
+
+		IncrementWaveCompletionCount(completedWave);
+		if (canAdvance)
+		{
+			CurrentStoryWave = nextWaveIndex;
+			if (!DataBundleRecordKey.IsNullOrEmpty(nextWaveData.recommendedHero))
+			{
+				CurrentHeroId = nextWaveData.recommendedHero.Key;
+			}
+			else
+			{
+				Debug.LogWarning("Next wave has no valid recommended hero; keeping the current hero selection.");
+			}
+		}
+		else
+		{
+			Debug.LogWarning("Progression stopped after wave " + completedWave +
+				": the next story/endless record or scene is not available. " +
+				"The completed wave remains selected and replayable.");
+		}
 
 		var wavePlayed = Singleton<PlayStatistics>.Instance.data.wavePlayed;
 		if (HasWaveBeenCompleted(wavePlayed))
@@ -1910,7 +2042,6 @@ public class Profile : Singleton<Profile>
 
 		Save();
 	}
-
 	private void CalcHighestWave()
 	{
 		mHighestUnlockedWave = 1;
@@ -2142,9 +2273,26 @@ public class Profile : Singleton<Profile>
 			}
 		}
 		CalcHighestWave();
-		if (highestUnlockedWave == 50 && HasWaveBeenCompleted(50))
+		// Move the save into endless only when its first post-campaign
+		// record is actually available; otherwise keep the final story wave.
+		int finalStoryWave = maxBaseWave;
+		if (finalStoryWave > 0 && highestUnlockedWave == finalStoryWave &&
+			HasWaveBeenCompleted(finalStoryWave))
 		{
-			CurrentStoryWave = 51;
+			PlayModesManager modesManager = Singleton<PlayModesManager>.Exists
+				? Singleton<PlayModesManager>.Instance
+				: null;
+			PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
+			WaveSchema firstEndlessWave;
+			if (TryGetNextWaveForProgression(finalStoryWave + 1, modeData, out firstEndlessWave))
+			{
+				CurrentStoryWave = finalStoryWave + 1;
+			}
+			else
+			{
+				Debug.LogWarning("Final story wave is complete, but endless data is unavailable; keeping Wave " +
+					finalStoryWave + " selected.");
+			}
 		}
 		SingletonSpawningMonoBehaviour<GluiPersistentDataCache>.Instance.Save("coins", StringUtils.FormatAmountString(Singleton<Profile>.Instance.coins));
 		SingletonSpawningMonoBehaviour<GluiPersistentDataCache>.Instance.Save("revivePotion", StringUtils.FormatAmountString(Singleton<Profile>.Instance.GetNumPotions("revivePotion")));
@@ -2177,6 +2325,45 @@ public class Profile : Singleton<Profile>
 		}
 	}
 
+	private bool TryGetNextWaveForProgression(int waveIndex, PlayModeSchema modeData, out WaveSchema waveData)
+	{
+		waveData = null;
+		if (modeData == null || modeData.maxBaseWave <= 0)
+		{
+			return false;
+		}
+
+		int expectedRecordIndex = waveIndex;
+		if (waveIndex > modeData.maxBaseWave)
+		{
+			DataBundleRuntime runtime = DataBundleRuntime.Instance;
+			if (runtime == null || modeData.bonusWaveInterval <= 0)
+			{
+				return false;
+			}
+
+			int endlessWaveCount = string.IsNullOrEmpty(modeData.endlessWaves)
+				? 0
+				: runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessWaves);
+			int endlessBossWaveCount = string.IsNullOrEmpty(modeData.endlessBonusWaves)
+				? 0
+				: runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessBonusWaves);
+			bool isBossWave = waveIndex % modeData.bonusWaveInterval == 0;
+			if (endlessWaveCount <= 0 || (isBossWave && endlessBossWaveCount <= 0))
+			{
+				return false;
+			}
+
+			expectedRecordIndex = isBossWave
+				? (waveIndex / modeData.bonusWaveInterval) % endlessBossWaveCount + 1
+				: (waveIndex - 1) % endlessWaveCount + 1;
+		}
+
+		waveData = WaveManager.GetWaveData(waveIndex, waveTypeToPlay);
+		return waveData != null && waveData.index == expectedRecordIndex &&
+			!string.IsNullOrEmpty(waveData.scene);
+	}
+
 	private int ValidateWaveIndex(int index)
 	{
 		if (index < 1)
@@ -2187,13 +2374,32 @@ public class Profile : Singleton<Profile>
 		{
 			index = 1;
 		}
-		else if (string.IsNullOrEmpty(Singleton<PlayModesManager>.Instance.selectedModeData.endlessWaves) && string.IsNullOrEmpty(Singleton<PlayModesManager>.Instance.selectedModeData.endlessBonusWaves))
+		else
 		{
-			string item = index.ToString();
-			List<string> recordKeys = DataBundleRuntime.Instance.GetRecordKeys(typeof(WaveSchema), Singleton<PlayModesManager>.Instance.selectedModeData.waves.RecordTable, false);
-			if (!recordKeys.Contains(item))
+			PlayModesManager modesManager = Singleton<PlayModesManager>.Exists
+				? Singleton<PlayModesManager>.Instance
+				: null;
+			PlayModeSchema modeData = modesManager != null ? modesManager.selectedModeData : null;
+			DataBundleRuntime runtime = DataBundleRuntime.Instance;
+			bool hasEndlessTable = modeData != null && runtime != null &&
+				!string.IsNullOrEmpty(modeData.endlessWaves) &&
+				runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessWaves) > 0;
+			if (!hasEndlessTable && modeData != null && runtime != null)
 			{
-				index = 1;
+				List<string> recordKeys = runtime.GetRecordKeys(typeof(WaveSchema), modeData.waves.RecordTable, false);
+				if (!recordKeys.Contains(index.ToString()))
+				{
+					// When endless data is unavailable, keep a completed save at
+					// the last authored story wave instead of resetting it to Wave 1.
+					if (index > modeData.maxBaseWave && recordKeys.Contains(modeData.maxBaseWave.ToString()))
+					{
+						index = modeData.maxBaseWave;
+					}
+					else
+					{
+						index = 1;
+					}
+				}
 			}
 		}
 		return index;
