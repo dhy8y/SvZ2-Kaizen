@@ -251,3 +251,11 @@
 - Validation in this run: source inspection and exact-block replacement checks passed. GitHub Actions result for the new head is pending/not yet observed; no local Unity compile, runtime test, or APK is claimed.
 - Commits: `1ebefbb` (win settlement guard), `bce7bc5` (regression test).
 - Remaining: reward/present processing is still intentionally commented out; current wave reward fields are blank on the ten authored waves. Do not activate those fields or assign reward records without author-supported mapping and gameplay review.
+
+
+## 2026-12-05 source reinspection and regression-test discovery
+- Re-read the current branch's actual `PlayModeSchema.txt`, `WaveSchema.txt`, `WaveRewardSchema.txt`, `Profile.cs`, README, and existing safety test script. Classic mode explicitly references `EndlessWaves` and `EndlessWaves_Boss`, but Kaizen's WaveSchema contains only `[Waves]` and ten authored story records. All ten story records have blank `rewards` fields; reward table entries therefore remain unassigned and were not wired speculatively.
+- README confirms the author's planned 100-wave story ending with Shuten Dōji and a separate endless continuation; it also explicitly says the mod is not yet ready for playable builds. This is design intent, not evidence that missing authored story records exist.
+- Found a Python test-suite defect: `WaveManagerSpawnSafetyTests` was declared twice. The second class declaration shadowed the first class object, silently dropping its `RegisterWin` regression test from unittest discovery. Removed the duplicate declaration so all methods now belong to one class. Commit: `4a6a972`.
+- No gameplay data or reward values changed. No Unity compile/runtime/APK claim. The source-level tests still require a fresh CI run after this commit.
+- Next safe work: run CI, then add a dedicated static assertion that classic play-mode wave table references resolve (and fail clearly while the two endless tables are absent); continue reward-path/API tracing before changing reward assignments.
