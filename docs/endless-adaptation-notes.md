@@ -29,3 +29,9 @@ Endless data can be authored by reusing or creating Kaizen-format spawn patterns
 - Cross-checked the current ten Kaizen `Waves` records against `WaveRewardSchema.txt`: every `rewards` value in the ten wave records is blank. Reward records named `Reward_Wave_01`, `Reward_Wave_03`, `Reward_Wave_05`, `Reward_Wave_10`, `Reward_Wave_15`, `Reward_Wave_20`, `Reward_Wave_30`, `Reward_Wave_40`, `Reward_Wave_50`, `Daily_Challenge_Reward` and `EndlessWave_Boss_01` therefore have no current story-wave reference in this bundle.
 - The runtime path grants only copper coins and pachinko balls; present/potion-style reward fields remain commented out. Do not infer the intended reward mapping from record names alone.
 - This reinforces the existing rule not to fabricate wave rewards or unlocks while the campaign is still only ten authored waves. See the 2026-12-03 progress entry for the exact audit and next safe steps.
+
+
+## 2026-12-06 progression index correction
+- Both Profile's next-wave validation and WaveManager's actual table lookup now use a campaign-relative endless step (`waveIndex - maxBaseWave`). This corrects two off-by-one issues in the previous implementation: the first normal endless wave now maps to record 1, and the first boss cadence slot maps to boss record 1.
+- Normal endless record selection excludes completed boss cadence slots, keeping the normal and boss sequences independent. Existing linear health/damage scaling and the configured boss interval are unchanged.
+- Source-level regression assertions were added. Actual bundle behavior remains untested because the Kaizen endless tables are still absent.
