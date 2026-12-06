@@ -259,3 +259,13 @@
 - Found a Python test-suite defect: `WaveManagerSpawnSafetyTests` was declared twice. The second class declaration shadowed the first class object, silently dropping its `RegisterWin` regression test from unittest discovery. Removed the duplicate declaration so all methods now belong to one class. Commit: `4a6a972`.
 - No gameplay data or reward values changed. No Unity compile/runtime/APK claim. The source-level tests still require a fresh CI run after this commit.
 - Next safe work: run CI, then add a dedicated static assertion that classic play-mode wave table references resolve (and fail clearly while the two endless tables are absent); continue reward-path/API tracing before changing reward assignments.
+
+
+## 2026-12-06 endless progression index correction
+- Re-inspected the current Profile and WaveManager endless selection code. Both used the absolute campaign wave number to select endless table records, even though endless record indices are local to the continuation after `maxBaseWave`. This skipped the first normal endless record (wave 11 selected record 2) and selected boss record 2 for the first boss slot (wave 20 with interval 10).
+- Corrected both paths to calculate `endlessStep = waveIndex - maxBaseWave`. Boss slots now start at boss record 1; normal-wave indexing excludes completed boss slots, so the first post-story wave maps to normal record 1 and wave 20 maps to boss record 1. Subsequent records wrap within their respective tables.
+- Added source-level regression assertions for both Profile validation and WaveManager selection. These tests are intended for the existing license-free CI; no Unity compilation/runtime claim is made. CI status is pending at this log update.
+- Files: `Profile.cs`, `WaveManager.cs`, `scripts/test_wave_manager_safety.py`, this log, and `docs/endless-adaptation-notes.md`.
+- Commits: `6987690` Profile progression indexing; `6ebdbf3` WaveManager selection; `e8b871e` regression tests.
+- Endless tables remain absent, so the corrected selection cannot yet be exercised with real bundle records. No wave data, rewards, enemy IDs, or balance values were invented or changed. Unity 2022.3 and Android APK remain unverified/blocked by the missing legitimate Unity license.
+- Overall estimate remains **10%**: this repairs a latent bug in the future endless path but does not supply the missing modes or campaign content.
