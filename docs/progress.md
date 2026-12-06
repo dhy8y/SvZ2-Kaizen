@@ -269,3 +269,5 @@
 - Commits: `6987690` Profile progression indexing; `6ebdbf3` WaveManager selection; `e8b871e` regression tests.
 - Endless tables remain absent, so the corrected selection cannot yet be exercised with real bundle records. No wave data, rewards, enemy IDs, or balance values were invented or changed. Unity 2022.3 and Android APK remain unverified/blocked by the missing legitimate Unity license.
 - Overall estimate remains **10%**: this repairs a latent bug in the future endless path but does not supply the missing modes or campaign content.
+
+- Follow-up CI on corrected test commit `f6c2d33`: the source-level regression step and authored-wave/reference validation step both completed successfully. The preceding run on `e8b871e` failed because the new test selected the first `GetWaveData` overload rather than the indexed `(int, WaveType)` overload; the test now anchors to that exact signature. At the last status check the workflow was still in post-checkout cleanup, so no Unity/runtime validation is implied.
