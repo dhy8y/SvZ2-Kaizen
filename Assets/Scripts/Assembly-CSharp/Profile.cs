@@ -2348,15 +2348,19 @@ public class Profile : Singleton<Profile>
 			int endlessBossWaveCount = string.IsNullOrEmpty(modeData.endlessBonusWaves)
 				? 0
 				: runtime.GetRecordTableLength(typeof(WaveSchema), modeData.endlessBonusWaves);
-			bool isBossWave = waveIndex % modeData.bonusWaveInterval == 0;
+			int endlessStep = waveIndex - modeData.maxBaseWave;
+			bool isBossWave = endlessStep % modeData.bonusWaveInterval == 0;
 			if (endlessWaveCount <= 0 || (isBossWave && endlessBossWaveCount <= 0))
 			{
 				return false;
 			}
 
+			// Endless tables are indexed from the first wave after the story.
+			// Boss slots consume a cadence step but do not consume a normal-wave slot.
+			int completedBossSlots = endlessStep / modeData.bonusWaveInterval;
 			expectedRecordIndex = isBossWave
-				? (waveIndex / modeData.bonusWaveInterval) % endlessBossWaveCount + 1
-				: (waveIndex - 1) % endlessWaveCount + 1;
+				? (completedBossSlots - 1) % endlessBossWaveCount + 1
+				: (endlessStep - 1 - completedBossSlots) % endlessWaveCount + 1;
 		}
 
 		waveData = WaveManager.GetWaveData(waveIndex, waveTypeToPlay);
