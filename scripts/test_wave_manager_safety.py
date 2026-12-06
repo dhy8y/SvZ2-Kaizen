@@ -242,6 +242,14 @@ class ProfileProgressionSourceTests(unittest.TestCase):
         self.assertLess(validation, scene)
         self.assertIn("waveData = null;", body)
 
+
+    def test_wave_manager_uses_campaign_relative_endless_slots(self):
+        body = method_body("GetWaveData")
+        self.assertIn("int endlessStep = num - selectedModeData.maxBaseWave;", body)
+        self.assertIn("endlessStep % selectedModeData.bonusWaveInterval", body)
+        self.assertIn("(bossSlot - 1) % endlessBossWaveCount + 1", body)
+        self.assertIn("(endlessStep - 1 - completedBossSlots) % endlessWaveCount + 1", body)
+
     def test_missing_endless_tables_clamp_saved_wave_to_final_story_record(self):
         body = profile_method_body("ValidateWaveIndex")
         self.assertIn("if (!hasEndlessTable && modeData != null && runtime != null)", body)
