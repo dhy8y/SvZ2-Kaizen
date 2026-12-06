@@ -244,7 +244,21 @@ class ProfileProgressionSourceTests(unittest.TestCase):
 
 
     def test_wave_manager_uses_campaign_relative_endless_slots(self):
-        body = method_body("GetWaveData")
+        signature = "public static WaveSchema GetWaveData(int waveId, WaveType waveType)"
+        start = TEXT.index(signature)
+        body_start = TEXT.index("{", start)
+        depth = 0
+        body_end = None
+        for index in range(body_start, len(TEXT)):
+            if TEXT[index] == "{":
+                depth += 1
+            elif TEXT[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    body_end = index + 1
+                    break
+        self.assertIsNotNone(body_end, "GetWaveData(int, WaveType) braces must balance")
+        body = TEXT[body_start:body_end]
         self.assertIn("int endlessStep = num - selectedModeData.maxBaseWave;", body)
         self.assertIn("endlessStep % selectedModeData.bonusWaveInterval", body)
         self.assertIn("(bossSlot - 1) % endlessBossWaveCount + 1", body)
