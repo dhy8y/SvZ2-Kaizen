@@ -371,15 +371,19 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 						continue;
 					}
 
-					if (num % selectedModeData.bonusWaveInterval == 0)
+					int endlessStep = num - selectedModeData.maxBaseWave;
+					if (endlessStep % selectedModeData.bonusWaveInterval == 0)
 					{
-						int num2 = num / selectedModeData.bonusWaveInterval % endlessBossWaveCount + 1;
-						waveSchema = WaveSchema.Initialize(DataBundleRuntime.TableRecordKey(selectedModeData.endlessBonusWaves.RecordTable, num2.ToString()), randomizer);
+						int bossSlot = endlessStep / selectedModeData.bonusWaveInterval;
+						int bossRecordIndex = (bossSlot - 1) % endlessBossWaveCount + 1;
+						waveSchema = WaveSchema.Initialize(DataBundleRuntime.TableRecordKey(selectedModeData.endlessBonusWaves.RecordTable, bossRecordIndex.ToString()), randomizer);
 					}
 					else
 					{
-						int num3 = (num - 1) % endlessWaveCount + 1;
-						waveSchema = WaveSchema.Initialize(DataBundleRuntime.TableRecordKey(selectedModeData.endlessWaves.RecordTable, num3.ToString()), randomizer);
+						// Boss slots are removed from the normal-wave sequence.
+						int completedBossSlots = endlessStep / selectedModeData.bonusWaveInterval;
+						int normalRecordIndex = (endlessStep - 1 - completedBossSlots) % endlessWaveCount + 1;
+						waveSchema = WaveSchema.Initialize(DataBundleRuntime.TableRecordKey(selectedModeData.endlessWaves.RecordTable, normalRecordIndex.ToString()), randomizer);
 					}
 					break;
 				}
