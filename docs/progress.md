@@ -271,3 +271,12 @@
 - Overall estimate remains **10%**: this repairs a latent bug in the future endless path but does not supply the missing modes or campaign content.
 
 - Follow-up CI on corrected test commit `f6c2d33`: the source-level regression step and authored-wave/reference validation step both completed successfully. The preceding run on `e8b871e` failed because the new test selected the first `GetWaveData` overload rather than the indexed `(int, WaveType)` overload; the test now anchors to that exact signature. At the last status check the workflow was still in post-checkout cleanup, so no Unity/runtime validation is implied.
+
+
+## 2026-12-07 reward-reference audit precision
+- Re-inspected the live feature-branch tree and confirmed the current head before editing: the classic play mode still names `EndlessWaves` and `EndlessWaves_Boss`, while the English `WaveSchema.txt` contains only the ten authored `[Waves]` records. The C# `PlayModeSchema` supports all three table references; this is missing bundle data, not a missing C# field.
+- Tightened `scripts/validate_kaizen_data.py` so it explicitly reports the exact story-wave IDs with blank `rewards` fields, separately from the unused reward-table definitions. This makes the distinction actionable without guessing reward mappings or changing balance. Commit: `e9191988b8c768af146cc44b79cd6f0a590869b0`.
+- Existing mode-reference validation already warns when configured endless tables are absent; existing command validation checks direct enemy IDs and schema command types. No campaign, endless, boss, enemy, scene, or reward data was fabricated or modified.
+- Validation is awaiting the GitHub Actions run for this commit. No Unity import/compile, runtime playtest, or APK is claimed.
+- Remaining blockers: only 10/100 authored story records exist; no compatible, source-backed Kaizen endless/boss command set; reward IDs are not assigned to current story waves and non-coin/pachinko reward types remain unprocessed; Unity project still targets 2017.4.40f1 and the Android workflow skips build without a legitimate Unity license.
+- Completion estimate remains 10%; this is a validator clarity improvement, not a playable-content milestone.
