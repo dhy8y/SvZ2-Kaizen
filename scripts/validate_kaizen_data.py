@@ -345,10 +345,17 @@ if group_missing_ids:
 
 # WaveRewardSchema has data, but the current story records do not assign any rewards.
 assigned_reward_ids = set()
-for wave in waves.values():
-    reward = wave.get("rewards", "")
-    if reward.startswith("Reward_Table."):
+blank_story_rewards = []
+for wave_id, wave in waves.items():
+    reward = wave.get("rewards", "").strip()
+    if not reward:
+        blank_story_rewards.append(wave_id)
+    elif reward.startswith("Reward_Table."):
         assigned_reward_ids.add(reward.split(".", 1)[1])
+if blank_story_rewards:
+    warn(f"{len(blank_story_rewards)}/{len(waves)} authored story waves have no reward-table reference: " +
+         ", ".join(sorted(blank_story_rewards, key=lambda value: int(value))) +
+         ". Keep this unresolved until the author's reward schedule is confirmed; do not infer IDs from reward names.")
 unused_rewards = sorted(reward_records - assigned_reward_ids)
 if unused_rewards:
     warn(f"{len(unused_rewards)} WaveRewardSchema records are not assigned to any current story wave.")
