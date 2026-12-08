@@ -293,3 +293,5 @@
 - CI follow-up: run #225 failed at Python parse time because the new test assertion over-escaped quotes around the C# indexer expression; the C# change itself had not reached test execution. Corrected the Python assertion to use a single-quoted literal in commit `1884d2e`. A fresh run is required; the earlier run is a confirmed failure, not a pass.
 
 - Second CI check (push run #228) executed the suite and found the new regression helper was searching for a method with a return type, but C# constructors have none. Updated the test to isolate the constructor between its signature and the following `Update()` method in commit `88076fd`. The C# fallback is not implicated by this test-helper failure; a new run is still required to establish a pass.
+
+- Final corrected validation: push run #230 for `88076fd` completed successfully. Both the source regression suite (including the new CollectableManager fallback assertion) and the authored-wave/reference validator passed; post-job cleanup also completed. This is static/source validation only, not a Unity compile or playtest.
