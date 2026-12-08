@@ -280,3 +280,12 @@
 - Validation is awaiting the GitHub Actions run for this commit. No Unity import/compile, runtime playtest, or APK is claimed.
 - Remaining blockers: only 10/100 authored story records exist; no compatible, source-backed Kaizen endless/boss command set; reward IDs are not assigned to current story waves and non-coin/pachinko reward types remain unprocessed; Unity project still targets 2017.4.40f1 and the Android workflow skips build without a legitimate Unity license.
 - Completion estimate remains 10%; this is a validator clarity improvement, not a playable-content milestone.
+
+
+## 2026-12-08 collectable initialization hardening
+- Inspected `CollectableManager` construction against `CharmsDatabase`, `CharmSchema`, and the current English `CharmSchema.txt`. The constructor unconditionally dereferenced `Singleton<CharmsDatabase>.Instance["wealth"]`; the database can legitimately contain no records before DataBundle initialization, and the indexer returns null when the `wealth` record is missing. Either case could throw before collectables are initialized and prevent gameplay startup.
+- Added a guarded lookup. When the Wealth record exists, the constructor continues using its configured magnet range and speeds unchanged. If unavailable, it falls back to the exact authored current Wealth values (range 6, minimum pull speed 1, maximum pull speed 5) and logs a warning. This preserves current default auto-collection behavior without changing balance.
+- Added a source-level regression assertion for the missing-database/missing-record fallback.
+- Commits: `0c9ea7e` (CollectableManager), `4decd6d` (regression test).
+- Validation in this run: source inspection and patch application only. A fresh CI run has not yet been observed; no Unity compilation, gameplay verification, or APK is claimed.
+- No reward mapping, wave records, enemy IDs, or endless data were invented or changed. Completion estimate remains **10%**; this is startup hardening, not campaign or playable-build completion.
