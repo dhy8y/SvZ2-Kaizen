@@ -181,7 +181,7 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         source = source_path.read_text(encoding="utf-8")
         constructor = method_body("CollectableManager", source)
         self.assertIn("Singleton<CharmsDatabase>.Exists", constructor)
-        self.assertIn("charmsDatabase != null ? charmsDatabase[\\"wealth\\"] : null", constructor)
+        self.assertIn('charmsDatabase != null ? charmsDatabase["wealth"] : null', constructor)
         self.assertIn("magnetMaxDist = 6f;", constructor)
         self.assertIn("magnetMinSpeed = 1f;", constructor)
         self.assertIn("magnetMaxSpeed = 5f;", constructor)
