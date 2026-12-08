@@ -54,11 +54,26 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 		mCenterX = centerX;
 		currentWaveSpoils = new WaveSpoils();
 
-		// Enable wealth charm effects by default.
-		CharmSchema charmSchema = Singleton<CharmsDatabase>.Instance["wealth"];
-		magnetMaxDist = charmSchema.magnetRange;
-		magnetMinSpeed = charmSchema.magnetMinPullSpeed;
-		magnetMaxSpeed = charmSchema.magnetMaxPullSpeed;
+		// Enable wealth charm effects by default. Keep the authored Wealth values as
+		// a fallback so missing database initialization cannot prevent a wave starting.
+		CharmsDatabase charmsDatabase = Singleton<CharmsDatabase>.Exists
+			? Singleton<CharmsDatabase>.Instance
+			: null;
+		CharmSchema charmSchema = charmsDatabase != null ? charmsDatabase["wealth"] : null;
+		if (charmSchema != null)
+		{
+			magnetMaxDist = charmSchema.magnetRange;
+			magnetMinSpeed = charmSchema.magnetMinPullSpeed;
+			magnetMaxSpeed = charmSchema.magnetMaxPullSpeed;
+		}
+		else
+		{
+			// These match DataBundles/English/CharmSchema.txt's Wealth record.
+			magnetMaxDist = 6f;
+			magnetMinSpeed = 1f;
+			magnetMaxSpeed = 5f;
+			Debug.LogWarning("Wealth charm data is unavailable; using the authored default resource magnet settings.");
+		}
 
 		mResourceSchemas = DataBundleUtils.InitializeRecords<ResourceSchema>("Resources");
 		if (mResourceSchemas == null)
