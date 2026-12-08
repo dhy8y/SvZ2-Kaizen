@@ -176,6 +176,18 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         self.assertIn("CollectableManager is unavailable", body[manager_check:spawn])
 
 
+    def test_collectable_manager_uses_authored_magnet_defaults_without_wealth_data(self):
+        source_path = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/CollectableManager.cs"
+        source = source_path.read_text(encoding="utf-8")
+        constructor = method_body("CollectableManager", source)
+        self.assertIn("Singleton<CharmsDatabase>.Exists", constructor)
+        self.assertIn("charmsDatabase != null ? charmsDatabase[\\"wealth\\"] : null", constructor)
+        self.assertIn("magnetMaxDist = 6f;", constructor)
+        self.assertIn("magnetMinSpeed = 1f;", constructor)
+        self.assertIn("magnetMaxSpeed = 5f;", constructor)
+        self.assertIn("Wealth charm data is unavailable", constructor)
+
+
 PROFILE_SOURCE = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/Profile.cs"
 PROFILE_TEXT = PROFILE_SOURCE.read_text(encoding="utf-8")
 
