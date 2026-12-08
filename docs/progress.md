@@ -289,3 +289,5 @@
 - Commits: `0c9ea7e` (CollectableManager), `4decd6d` (regression test).
 - Validation in this run: source inspection and patch application only. A fresh CI run has not yet been observed; no Unity compilation, gameplay verification, or APK is claimed.
 - No reward mapping, wave records, enemy IDs, or endless data were invented or changed. Completion estimate remains **10%**; this is startup hardening, not campaign or playable-build completion.
+
+- CI follow-up: run #225 failed at Python parse time because the new test assertion over-escaped quotes around the C# indexer expression; the C# change itself had not reached test execution. Corrected the Python assertion to use a single-quoted literal in commit `1884d2e`. A fresh run is required; the earlier run is a confirmed failure, not a pass.
