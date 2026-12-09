@@ -304,3 +304,5 @@
 - Validation in this run: repository source and schema inspected; patch and tests committed. A fresh CI run has not yet been observed. No Unity compile, runtime playtest, or Android APK is claimed.
 - Still blocked: 10 authored story waves only; no Kaizen-format endless or endless-boss tables; story reward references remain blank and present/potion handling remains commented out; Unity project remains 2017.4.40f1 and Unity 2022.3 import/build is unverified. Android build requires a legitimate Unity license configured privately. Existing committed signing material should remain treated as compromised and rotated if used.
 - Overall completion estimate remains 10%. This prevents malformed resource data from crashing startup/reward spawning; it does not add campaign or endless content.
+
+- CI follow-up for commit 87e9c54: data validation run #242 completed its regression and authored-data validation steps successfully. Android run #134 completed successfully only because Unity build and APK upload were skipped after the license-secret check; no APK artifact was produced. This is not a Unity build result.
