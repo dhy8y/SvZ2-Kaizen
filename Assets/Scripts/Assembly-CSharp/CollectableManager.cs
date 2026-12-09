@@ -54,19 +54,50 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 		mCenterX = centerX;
 		currentWaveSpoils = new WaveSpoils();
 
-		// Enable wealth charm effects by default.
-		CharmSchema charmSchema = Singleton<CharmsDatabase>.Instance["wealth"];
-		magnetMaxDist = charmSchema.magnetRange;
-		magnetMinSpeed = charmSchema.magnetMinPullSpeed;
-		magnetMaxSpeed = charmSchema.magnetMaxPullSpeed;
+		// Enable wealth charm effects by default. Keep the authored Wealth values as
+		// a fallback so missing database initialization cannot prevent a wave starting.
+		CharmsDatabase charmsDatabase = Singleton<CharmsDatabase>.Exists
+			? Singleton<CharmsDatabase>.Instance
+			: null;
+		CharmSchema charmSchema = charmsDatabase != null ? charmsDatabase["wealth"] : null;
+		if (charmSchema != null)
+		{
+			magnetMaxDist = charmSchema.magnetRange;
+			magnetMinSpeed = charmSchema.magnetMinPullSpeed;
+			magnetMaxSpeed = charmSchema.magnetMaxPullSpeed;
+		}
+		else
+		{
+			// These match DataBundles/English/CharmSchema.txt's Wealth record.
+			magnetMaxDist = 6f;
+			magnetMinSpeed = 1f;
+			magnetMaxSpeed = 5f;
+			Debug.LogWarning("Wealth charm data is unavailable; using the authored default resource magnet settings.");
+		}
 
 		mResourceSchemas = DataBundleUtils.InitializeRecords<ResourceSchema>("Resources");
 		if (mResourceSchemas == null)
 		{
-			Debug.LogError("Failed to load Resources from ResourceSchema.");
+			Debug.LogError("Failed to load Resources from ResourceSchema; collectable spawning will be unavailable.");
+			mResourceSchemas = new ResourceSchema[0];
 		}
 
-		mResourceSchemaById = mResourceSchemas.ToDictionary(resourceSchema => resourceSchema.type);
+		// Build this lookup defensively: malformed bundles must not abort game startup.
+		mResourceSchemaById = new Dictionary<ECollectableType, ResourceSchema>();
+		foreach (ResourceSchema resourceSchema in mResourceSchemas)
+		{
+			if (resourceSchema == null)
+			{
+				Debug.LogWarning("Ignoring a null ResourceSchema record.");
+				continue;
+			}
+			if (mResourceSchemaById.ContainsKey(resourceSchema.type))
+			{
+				Debug.LogWarning("Ignoring duplicate ResourceSchema type: " + resourceSchema.type);
+				continue;
+			}
+			mResourceSchemaById.Add(resourceSchema.type, resourceSchema);
+		}
 
 		mResourceTemplates = new ResourceTemplate[11];
 		mTotalDropWeight = 0f;
@@ -74,6 +105,7 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 		int i = 0;
 		foreach (var resourceSchema in mResourceSchemas)
 		{
+			if (resourceSchema == null) continue;
 			// [TODO] Need to figure out why this doesn't work in the first place... Band-aid solution for now.
 			if (resourceSchema.prefab == null)
 			{
@@ -189,9 +221,17 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 
 	public void SpawnResources(ResourceDrops drops, Vector3 position)
 	{
+		if (mResourceSchemas == null || mResourceSchemas.Length == 0) return;
+		Profile profile = Singleton<Profile>.Exists ? Singleton<Profile>.Instance : null;
+		if (profile == null)
+		{
+			Debug.LogWarning("Cannot spawn resources because Profile is unavailable.");
+			return;
+		}
 		foreach (var resourceSchema in mResourceSchemas)
 		{
-			if (!Singleton<Profile>.Instance.GetIsWaveUnlocked(resourceSchema.notBeforeWave) ||
+			if (resourceSchema == null) continue;
+			if (!profile.GetIsWaveUnlocked(resourceSchema.notBeforeWave) ||
 				resourceSchema.dropRate != 1 &&
 				UnityEngine.Random.value > resourceSchema.dropRate)
 				continue;
@@ -207,8 +247,19 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 
 	public void ForceSpawnResourceType(string dropTypeStr, Vector3 position)
 	{
-		var type = (ECollectableType)Enum.Parse(typeof(ECollectableType), dropTypeStr);
-		var resourceSchema = mResourceSchemaById[type];
+		ECollectableType type;
+		if (string.IsNullOrEmpty(dropTypeStr) || !Enum.IsDefined(typeof(ECollectableType), dropTypeStr))
+		{
+			Debug.LogWarning("Ignoring an invalid forced collectable type: " + dropTypeStr);
+			return;
+		}
+		type = (ECollectableType)Enum.Parse(typeof(ECollectableType), dropTypeStr);
+		ResourceSchema resourceSchema;
+		if (mResourceSchemaById == null || !mResourceSchemaById.TryGetValue(type, out resourceSchema) || resourceSchema == null)
+		{
+			Debug.LogWarning("No ResourceSchema record exists for forced collectable type: " + type);
+			return;
+		}
 
 		mCollectables.Add(new Collectable(
 			resourceSchema,

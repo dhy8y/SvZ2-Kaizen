@@ -550,13 +550,19 @@ public class InGameImpl : WeakGlobalMonoBehavior<InGameImpl>
 	{
 		if (!ProfileData.IsInVSMultiplayerWave)
 		{
-			for (int i = 1; true; i++)
+			if (enemyGatePositions == null)
 			{
-				// [TODO] Implement in every stage
-				string childName = string.Format("RGatePosition{0}", i);
-				GameObject child = enemyGatePositions.FindChild(childName);
-				if (child == null) break;
-				enemyGateZPositions.Add(child.transform.position.z);
+				Debug.LogWarning("Enemy gate position container is not assigned in this stage. Wave gate movement will be disabled.");
+			}
+			else
+			{
+				for (int i = 1; true; i++)
+				{
+					string childName = string.Format("RGatePosition{0}", i);
+					GameObject child = enemyGatePositions.FindChild(childName);
+					if (child == null) break;
+					enemyGateZPositions.Add(child.transform.position.z);
+				}
 			}
 
 			mWaveManager = new WaveManager(
@@ -571,16 +577,38 @@ public class InGameImpl : WeakGlobalMonoBehavior<InGameImpl>
 			allEnemyKeys = new List<string>(mWaveManager.allDifferentEnemies);
 			if (mWaveManager.HasCorruptionEnemy())
 			{
-				DataBundleTableHandle<HelperEnemySwapSchema> swapData = WeakGlobalInstance<WaveManager>.Instance.GetHelperSwapData();
-				HelperEnemySwapSchema[] swapSchemas = swapData.Data;
+				DataBundleTableHandle<HelperEnemySwapSchema> swapData = mWaveManager.GetHelperSwapData();
+				HelperEnemySwapSchema[] swapSchemas = swapData != null ? swapData.Data : null;
 				List<string> selectedHelpers = ProfileData.GetSelectedHelpers();
-				HelperEnemySwapSchema[] array3 = swapSchemas;
-				foreach (HelperEnemySwapSchema swapSchema2 in array3)
+				if (swapSchemas == null || swapSchemas.Length == 0)
 				{
-					string swapFromKey2 = swapSchema2.helperSwapFrom.Key.ToString();
-					if (selectedHelpers.Contains(swapFromKey2) || adhocHelpers.Contains(swapFromKey2))
+					Debug.LogWarning("Corruption enemies are present, but helper-to-enemy swap data is unavailable. No corruption variants will be preloaded.");
+				}
+				else
+				{
+					foreach (HelperEnemySwapSchema swapSchema in swapSchemas)
 					{
-						allEnemyKeys.Add(swapSchema2.enemySwapTo.Key.ToString());
+						if (swapSchema == null ||
+							DataBundleRecordKey.IsNullOrEmpty(swapSchema.helperSwapFrom) ||
+							DataBundleRecordKey.IsNullOrEmpty(swapSchema.enemySwapTo))
+						{
+							continue;
+						}
+
+						string helperId = swapSchema.helperSwapFrom.Key;
+						string enemyId = swapSchema.enemySwapTo.Key;
+						if (string.IsNullOrEmpty(helperId) || string.IsNullOrEmpty(enemyId))
+						{
+							continue;
+						}
+
+						bool helperIsSelected =
+							(selectedHelpers != null && selectedHelpers.Contains(helperId)) ||
+							(adhocHelpers != null && adhocHelpers.Contains(helperId));
+						if (helperIsSelected && !allEnemyKeys.Contains(enemyId))
+						{
+							allEnemyKeys.Add(enemyId);
+						}
 					}
 				}
 			}
@@ -1386,11 +1414,23 @@ public class InGameImpl : WeakGlobalMonoBehavior<InGameImpl>
 
 	private void RegisterWin()
 	{
-		if (WeakGlobalInstance<WaveManager>.Instance != null)
+		WaveManager waveManager = WeakGlobalInstance<WaveManager>.Instance;
+		if (waveManager != null)
 		{
-			WeakGlobalInstance<WaveManager>.Instance.AddSpecialRewardsToCollectables();
+			waveManager.AddSpecialRewardsToCollectables();
 		}
-		WeakGlobalInstance<CollectableManager>.Instance.BankAllResources();
+
+		CollectableManager collectableManager = WeakGlobalInstance<CollectableManager>.Instance;
+		if (collectableManager != null)
+		{
+			collectableManager.BankAllResources();
+		}
+		else
+		{
+			Debug.LogWarning("Cannot bank wave spoils: CollectableManager is unavailable.");
+		}
+
+		// A missing collection manager must not prevent the campaign save from advancing.
 		ProfileData.GoToNextWave();
 	}
 
