@@ -194,7 +194,7 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         source_path = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/CollectableManager.cs"
         source = source_path.read_text(encoding="utf-8")
         constructor_start = source.index("public CollectableManager(")
-        constructor_end = source.index("\\n\\tpublic void Update()", constructor_start)
+        constructor_end = source.index("\n\tpublic void Update()", constructor_start)
         constructor = source[constructor_start:constructor_end]
         self.assertIn("mResourceSchemas = new ResourceSchema[0];", constructor)
         self.assertIn("new Dictionary<ECollectableType, ResourceSchema>()", constructor)
@@ -206,7 +206,7 @@ class WaveManagerSpawnSafetyTests(unittest.TestCase):
         source_path = Path(__file__).resolve().parents[1] / "Assets/Scripts/Assembly-CSharp/CollectableManager.cs"
         source = source_path.read_text(encoding="utf-8")
         start = source.index("public void ForceSpawnResourceType(")
-        end = source.index("\\n\\t// public void OpenPresents", start)
+        end = source.index("\n\t// public void OpenPresents", start)
         body = source[start:end]
         self.assertIn("Enum.IsDefined(typeof(ECollectableType), dropTypeStr)", body)
         self.assertIn("mResourceSchemaById.TryGetValue(type, out resourceSchema)", body)
