@@ -54,21 +54,44 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 		mCenterX = centerX;
 		currentWaveSpoils = new WaveSpoils();
 
-		// Enable wealth charm effects by default.
-		CharmSchema charmSchema = Singleton<CharmsDatabase>.Instance["wealth"];
-		magnetMaxDist = charmSchema.magnetRange;
-		magnetMinSpeed = charmSchema.magnetMinPullSpeed;
-		magnetMaxSpeed = charmSchema.magnetMaxPullSpeed;
+		// Enable wealth charm effects by default, using the authored values if the database is unavailable.
+		CharmSchema charmSchema = null;
+		if (Singleton<CharmsDatabase>.Exists)
+		{
+			charmSchema = Singleton<CharmsDatabase>.Instance["wealth"];
+		}
+		magnetMaxDist = charmSchema != null ? charmSchema.magnetRange : 6f;
+		magnetMinSpeed = charmSchema != null ? charmSchema.magnetMinPullSpeed : 1f;
+		magnetMaxSpeed = charmSchema != null ? charmSchema.magnetMaxPullSpeed : 5f;
 
-		mResourceSchemas = DataBundleUtils.InitializeRecords<ResourceSchema>("Resources");
-		if (mResourceSchemas == null)
+		ResourceSchema[] loadedResourceSchemas = DataBundleUtils.InitializeRecords<ResourceSchema>("Resources");
+		if (loadedResourceSchemas == null)
 		{
 			Debug.LogError("Failed to load Resources from ResourceSchema.");
+			loadedResourceSchemas = new ResourceSchema[0];
 		}
 
-		mResourceSchemaById = mResourceSchemas.ToDictionary(resourceSchema => resourceSchema.type);
+		// Build a validated collection before any spawning code enumerates it.
+		List<ResourceSchema> validResourceSchemas = new List<ResourceSchema>();
+		mResourceSchemaById = new Dictionary<ECollectableType, ResourceSchema>();
+		foreach (ResourceSchema resourceSchema in loadedResourceSchemas)
+		{
+			if (resourceSchema == null)
+			{
+				Debug.LogWarning("Ignoring a null resource record.");
+				continue;
+			}
+			if (mResourceSchemaById.ContainsKey(resourceSchema.type))
+			{
+				Debug.LogWarning("Ignoring duplicate resource type: " + resourceSchema.type);
+				continue;
+			}
+			validResourceSchemas.Add(resourceSchema);
+			mResourceSchemaById.Add(resourceSchema.type, resourceSchema);
+		}
+		mResourceSchemas = validResourceSchemas.ToArray();
 
-		mResourceTemplates = new ResourceTemplate[11];
+		mResourceTemplates = new ResourceTemplate[Math.Max(11, mResourceSchemas.Length)];
 		mTotalDropWeight = 0f;
 
 		int i = 0;
@@ -117,6 +140,7 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 				prefab = resourceSchema.prefab,
 				dropRate = resourceSchema.dropRate,
 			};
+			i++;
 
 			// if (resourceSchema.type >= ECollectableType.presentA && resourceSchema.type <= ECollectableType.presentD)
 			// {
@@ -207,8 +231,21 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 
 	public void ForceSpawnResourceType(string dropTypeStr, Vector3 position)
 	{
-		var type = (ECollectableType)Enum.Parse(typeof(ECollectableType), dropTypeStr);
-		var resourceSchema = mResourceSchemaById[type];
+		ECollectableType type;
+		if (string.IsNullOrEmpty(dropTypeStr) ||
+			!Enum.TryParse<ECollectableType>(dropTypeStr, true, out type) ||
+			mResourceSchemaById == null)
+		{
+			Debug.LogWarning("Ignoring an invalid forced resource type: " + dropTypeStr);
+			return;
+		}
+
+		ResourceSchema resourceSchema;
+		if (!mResourceSchemaById.TryGetValue(type, out resourceSchema) || resourceSchema == null)
+		{
+			Debug.LogWarning("No resource schema is available for: " + type);
+			return;
+		}
 
 		mCollectables.Add(new Collectable(
 			resourceSchema,
