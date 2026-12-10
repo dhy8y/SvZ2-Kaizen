@@ -1,0 +1,16 @@
+## Collectable schema safety
+
+This change hardens the live `master` implementation of `CollectableManager` without changing the authored resource values or enabling the unfinished present/potion systems.
+
+### Changes
+- Use the existing Wealth Charm data when available; fall back to its authored Resource/Charm schema values (magnet range 6, pull speeds 1 and 5) if the database/record is unavailable.
+- Treat a missing Resources table as an empty collection instead of dereferencing null.
+- Filter null records and duplicate collectable types before exposing the collection to spawn code.
+- Size the legacy resource-template array to accommodate the loaded records and advance its index.
+- Validate forced resource type strings and dictionary lookups before spawning.
+
+### Validation / limitations
+- Inspected current `master` sources: `DataBundles/English/ResourceSchema.txt`, `CharmSchema.txt`, `PlayModeSchema.txt`, `WaveSchema.txt`, and the current C# implementation.
+- ResourceSchema currently defines five supported drops: copper, silver, gold, leadership, and soul. No present/potion behavior was re-enabled.
+- No Unity editor/license is available in this run; compilation and gameplay are **not verified**. No APK was built.
+- This PR is based on current `master`; prior references to `chatgpt/unity-2022-migration` could not be fetched through the connected repository (404), so no unverified historical commits are assumed.
