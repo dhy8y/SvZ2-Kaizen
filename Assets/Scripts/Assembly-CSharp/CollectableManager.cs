@@ -71,9 +71,14 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 		mResourceTemplates = new ResourceTemplate[11];
 		mTotalDropWeight = 0f;
 
-		int i = 0;
 		foreach (var resourceSchema in mResourceSchemas)
 		{
+			int templateIndex = (int)resourceSchema.type;
+			if (templateIndex < 0 || templateIndex >= mResourceTemplates.Length)
+			{
+				Debug.LogWarning("Ignoring resource with an out-of-range collectable type: " + resourceSchema.type);
+				continue;
+			}
 			// [TODO] Need to figure out why this doesn't work in the first place... Band-aid solution for now.
 			if (resourceSchema.prefab == null)
 			{
@@ -111,7 +116,7 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 				}
 			}
 
-			mResourceTemplates[i] = new ResourceTemplate
+			mResourceTemplates[templateIndex] = new ResourceTemplate
 			{
 				amount = resourceSchema.Value,
 				prefab = resourceSchema.prefab,
