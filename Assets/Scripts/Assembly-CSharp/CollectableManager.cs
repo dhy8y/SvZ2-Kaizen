@@ -54,26 +54,48 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 		mCenterX = centerX;
 		currentWaveSpoils = new WaveSpoils();
 
-		// Enable wealth charm effects by default.
-		CharmSchema charmSchema = Singleton<CharmsDatabase>.Instance["wealth"];
-		magnetMaxDist = charmSchema.magnetRange;
-		magnetMinSpeed = charmSchema.magnetMinPullSpeed;
-		magnetMaxSpeed = charmSchema.magnetMaxPullSpeed;
+		// Keep the authored Wealth Charm values when its database record is unavailable.
+		CharmSchema charmSchema = null;
+		CharmsDatabase charmsDatabase = Singleton<CharmsDatabase>.Instance;
+		if (charmsDatabase != null)
+		{
+			charmSchema = charmsDatabase["wealth"];
+		}
+		magnetMaxDist = charmSchema != null ? charmSchema.magnetRange : 6f;
+		magnetMinSpeed = charmSchema != null ? charmSchema.magnetMinPullSpeed : 1f;
+		magnetMaxSpeed = charmSchema != null ? charmSchema.magnetMaxPullSpeed : 5f;
 
 		mResourceSchemas = DataBundleUtils.InitializeRecords<ResourceSchema>("Resources");
 		if (mResourceSchemas == null)
 		{
 			Debug.LogError("Failed to load Resources from ResourceSchema.");
+			mResourceSchemas = new ResourceSchema[0];
 		}
 
-		mResourceSchemaById = mResourceSchemas.ToDictionary(resourceSchema => resourceSchema.type);
-
-		mResourceTemplates = new ResourceTemplate[11];
+		mResourceSchemaById = new Dictionary<ECollectableType, ResourceSchema>();
+		mResourceTemplates = new ResourceTemplate[(int)ECollectableType.Count];
 		mTotalDropWeight = 0f;
 
-		int i = 0;
 		foreach (var resourceSchema in mResourceSchemas)
 		{
+			if (resourceSchema == null)
+			{
+				Debug.LogWarning("Ignoring a null ResourceSchema record.");
+				continue;
+			}
+
+			int templateIndex = (int)resourceSchema.type;
+			if (templateIndex < 0 || templateIndex >= mResourceTemplates.Length)
+			{
+				Debug.LogError(string.Format("Ignoring resource with invalid collectable type {0}.", resourceSchema.type));
+				continue;
+			}
+			if (mResourceSchemaById.ContainsKey(resourceSchema.type))
+			{
+				Debug.LogError(string.Format("Ignoring duplicate resource type {0}.", resourceSchema.type));
+				continue;
+			}
+			mResourceSchemaById.Add(resourceSchema.type, resourceSchema);
 			// [TODO] Need to figure out why this doesn't work in the first place... Band-aid solution for now.
 			if (resourceSchema.prefab == null)
 			{
@@ -111,7 +133,7 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 				}
 			}
 
-			mResourceTemplates[i] = new ResourceTemplate
+			mResourceTemplates[templateIndex] = new ResourceTemplate
 			{
 				amount = resourceSchema.Value,
 				prefab = resourceSchema.prefab,
@@ -189,11 +211,24 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 
 	public void SpawnResources(ResourceDrops drops, Vector3 position)
 	{
+		if (mResourceSchemas == null || mResourceSchemas.Length == 0)
+		{
+			return;
+		}
+
+		Profile profile = Singleton<Profile>.Instance;
+		if (profile == null)
+		{
+			Debug.LogWarning("Cannot spawn resources before Profile is initialized.");
+			return;
+		}
+
 		foreach (var resourceSchema in mResourceSchemas)
 		{
-			if (!Singleton<Profile>.Instance.GetIsWaveUnlocked(resourceSchema.notBeforeWave) ||
-				resourceSchema.dropRate != 1 &&
-				UnityEngine.Random.value > resourceSchema.dropRate)
+			if (resourceSchema == null ||
+				!profile.GetIsWaveUnlocked(resourceSchema.notBeforeWave) ||
+				(resourceSchema.dropRate != 1 &&
+				UnityEngine.Random.value > resourceSchema.dropRate))
 				continue;
 			
 			mCollectables.Add(new Collectable(
@@ -207,8 +242,16 @@ public class CollectableManager : WeakGlobalInstance<CollectableManager>
 
 	public void ForceSpawnResourceType(string dropTypeStr, Vector3 position)
 	{
-		var type = (ECollectableType)Enum.Parse(typeof(ECollectableType), dropTypeStr);
-		var resourceSchema = mResourceSchemaById[type];
+		ECollectableType type;
+		if (string.IsNullOrEmpty(dropTypeStr) ||
+			!Enum.IsDefined(typeof(ECollectableType), dropTypeStr) ||
+			!Enum.TryParse(dropTypeStr, out type) ||
+			!mResourceSchemaById.ContainsKey(type))
+		{
+			Debug.LogWarning(string.Format("Cannot spawn undefined collectable resource '{0}'.", dropTypeStr));
+			return;
+		}
+		ResourceSchema resourceSchema = mResourceSchemaById[type];
 
 		mCollectables.Add(new Collectable(
 			resourceSchema,
