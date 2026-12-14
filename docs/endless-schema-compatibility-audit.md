@@ -58,3 +58,17 @@ Reference files inspected in `Decomp-And-Recomp/Samurai-Vs-Zombies-2`:
 - `Assets/Scripts/Assembly-CSharp/WaveManager.cs`
 
 No Unity compilation, editor import, gameplay test, or Android build was performed.
+
+## Follow-up identifier inventory
+
+A direct key comparison of the active Kaizen `EnemySchema.txt` against the enemy IDs referenced by the original endless enemy-group records found a hard compatibility blocker:
+
+- Kaizen currently defines 13 active enemy keys in its English enemy table.
+- The inspected original endless group tables reference 21 distinct enemy IDs.
+- **0 of those 21 IDs match an active Kaizen enemy key.**
+
+The 21 unmatched IDs are: `h_zombie_warhammer`, `h_zombie_spear`, `taiko_drummer`, `h_zombie_sword`, `l_zombie_warhammer`, `CrawlingTorso_Hard`, `horseman`, `Zombie_Split_2`, `onibaba`, `h_zombie_bow_3`, `komusou_2`, `necromancer`, `Amanojaku`, `oni`, `Nio_Guardian`, `jurogumo`, `Harionago`, `Shogun_SvZ2`, `ShutenDoji_Kin`, `Onmoraki`, and `Onmoraki_Alt`.
+
+This confirms that importing the original endless group tables would create unresolved enemy references in Kaizen. It is not safe to substitute arbitrary Kaizen enemies: their roles, assets, stats, and boss behaviors are not equivalent by name. Before an adapter can be authored, each role needs an explicitly reviewed mapping to an existing Kaizen enemy or a separately implemented, asset-backed enemy definition. The Shuten Dōji boss key is also unresolved in this inventory and must not be added as a dangling reference.
+
+Inventory method: parsed top-level record keys from Kaizen's and the reference's English `EnemySchema.txt`, then extracted `enemy_1`, `enemy_2`, and `enemy_3` references from the original endless-related enemy-group tables inspected for this audit. This is a key-level static comparison, not proof of prefab or runtime compatibility.
