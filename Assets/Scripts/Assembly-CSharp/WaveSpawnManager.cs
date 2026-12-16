@@ -45,6 +45,14 @@ public class WaveSpawnManager
 
     private Timer mQueueTimer = new Timer();
 
+    // Explicit Delay commands must not be bypassed by SpawnAt health thresholds.
+    private Timer mExplicitDelayTimer = new Timer();
+
+    public bool IsExplicitDelayActive
+    {
+        get { return !mExplicitDelayTimer.IsDone; }
+    }
+
     private class SpawnQueueItem
     {
         public string enemy;
@@ -58,13 +66,12 @@ public class WaveSpawnManager
     }
 
     private class SpawnQueue
-	{
-		public Queue<SpawnQueueItem> queue = new Queue<SpawnQueueItem>();
+    {
+        public Queue<SpawnQueueItem> queue = new Queue<SpawnQueueItem>();
+        public Timer timer = new Timer();
+    }
 
-		public Timer timer = new Timer();
-	}
-
-	private List<SpawnQueue> mSpawnQueues = new List<SpawnQueue>();
+    private List<SpawnQueue> mSpawnQueues = new List<SpawnQueue>();
 
     public bool IsSpawning
     {
@@ -81,6 +88,7 @@ public class WaveSpawnManager
     public void Update()
     {
         mQueueTimer.Update();
+        mExplicitDelayTimer.Update();
 
         mSpawnQueues.RemoveAll(sq => sq.queue.Count == 0 && sq.timer.IsDone);
 
@@ -112,11 +120,10 @@ public class WaveSpawnManager
         mQueueTimer.Reset();
     }
 
-
-	public void QueueSpawns(WaveCommandSchema command)
-	{
-		string enemy = command.enemy.Key;
-		if (enemy == string.Empty) return;
+    public void QueueSpawns(WaveCommandSchema command)
+    {
+        string enemy = command.enemy.Key;
+        if (enemy == string.Empty) return;
 
         if (mSpawnQueues.Count == 0 || command.simultaneous)
         {
@@ -124,18 +131,19 @@ public class WaveSpawnManager
         }
         var spawnQueue = mSpawnQueues[mSpawnQueues.Count - 1];
 
-		int count = (command.count > 1) ? command.count : 1;
-		for (int i = 0; i < count; i++)
-		{
-			float delay = (i < count - 1) ? command.spacingSeconds : 2.0f;
-			spawnQueue.queue.Enqueue(new SpawnQueueItem(enemy, delay));
-		}
+        int count = (command.count > 1) ? command.count : 1;
+        for (int i = 0; i < count; i++)
+        {
+            float delay = (i < count - 1) ? command.spacingSeconds : 2.0f;
+            spawnQueue.queue.Enqueue(new SpawnQueueItem(enemy, delay));
+        }
 
-		mQueueTimer.Set(waveManager.NextCommand.maxDelaySeconds);
-	}
+        mQueueTimer.Set(waveManager.NextCommand.maxDelaySeconds);
+    }
 
     public void DelaySpawn(float duration)
     {
         mQueueTimer.IncreaseBy(duration);
+        mExplicitDelayTimer.Set(duration);
     }
 }
