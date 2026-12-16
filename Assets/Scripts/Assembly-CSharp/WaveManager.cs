@@ -471,6 +471,10 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 
 		mWaveSpawnManager.Update();
 
+		// An explicit Delay is a hard barrier: health thresholds must not advance
+		// the next command while its duration is still running.
+		if (mWaveSpawnManager.IsExplicitDelayActive) return;
+
 		if (mNextCommand == null) return;
 
 		bool isEnemyHealthSufficientlyDepleted =
