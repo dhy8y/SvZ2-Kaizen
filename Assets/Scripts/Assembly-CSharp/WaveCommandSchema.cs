@@ -5,7 +5,7 @@ public class WaveCommandSchema
 	{
 		Default, // Default
 		Spawn,
-		Delay, // not yet implemented
+		Delay, // Wait before processing the next wave command
 		Banner,
 		MoveGate,
 		Tutorial, // not yet implemented
