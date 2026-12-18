@@ -44,6 +44,12 @@ public class WaveSpawnManager
     }
 
     private Timer mQueueTimer = new Timer();
+    private Timer mExplicitDelayTimer = new Timer();
+
+    public bool IsExplicitDelayActive
+    {
+        get { return !mExplicitDelayTimer.IsDone; }
+    }
 
     private class SpawnQueueItem
     {
@@ -81,6 +87,7 @@ public class WaveSpawnManager
     public void Update()
     {
         mQueueTimer.Update();
+        mExplicitDelayTimer.Update();
 
         mSpawnQueues.RemoveAll(sq => sq.queue.Count == 0 && sq.timer.IsDone);
 
@@ -136,6 +143,8 @@ public class WaveSpawnManager
 
     public void DelaySpawn(float duration)
     {
-        mQueueTimer.IncreaseBy(duration);
+        float safeDuration = Mathf.Max(0f, duration);
+        mQueueTimer.IncreaseBy(safeDuration);
+        mExplicitDelayTimer.Set(safeDuration);
     }
 }
