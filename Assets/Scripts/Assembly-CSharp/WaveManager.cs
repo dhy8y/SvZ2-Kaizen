@@ -592,6 +592,10 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 
 		mWaveSpawnManager.Update();
 
+		// An explicit Delay is a hard barrier: simultaneous and health-threshold
+		// conditions must not advance the following command until it expires.
+		if (mWaveSpawnManager.IsExplicitDelayActive) return;
+
 		// Bosses are held until every regular spawn queue has finished.
 		if (areCommandsDone && !mWaveSpawnManager.IsSpawning && !string.IsNullOrEmpty(specialBossName))
 		{
