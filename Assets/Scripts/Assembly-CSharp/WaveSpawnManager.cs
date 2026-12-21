@@ -45,6 +45,9 @@ public class WaveSpawnManager
 
     private Timer mQueueTimer = new Timer();
 
+    // Explicit Delay commands must not be bypassed by simultaneous or health-threshold advancement.
+    private Timer mExplicitDelayTimer = new Timer();
+
     private class SpawnQueueItem
     {
         public string enemy;
@@ -81,6 +84,7 @@ public class WaveSpawnManager
     public void Update()
     {
         mQueueTimer.Update();
+        mExplicitDelayTimer.Update();
 
         mSpawnQueues.RemoveAll(sq => sq.queue.Count == 0 && sq.timer.IsDone);
 
@@ -176,8 +180,15 @@ public class WaveSpawnManager
 		mQueueTimer.Set(command.maxDelaySeconds);
 	}
 
+    public bool IsExplicitDelayActive
+    {
+        get { return !mExplicitDelayTimer.IsDone; }
+    }
+
     public void DelaySpawn(float duration)
     {
-        mQueueTimer.IncreaseBy(duration);
+        float safeDuration = Mathf.Max(0f, duration);
+        mQueueTimer.IncreaseBy(safeDuration);
+        mExplicitDelayTimer.Set(safeDuration);
     }
 }
