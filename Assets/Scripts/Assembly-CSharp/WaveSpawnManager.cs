@@ -100,7 +100,9 @@ public class WaveSpawnManager
             if (queueItem.enemy != string.Empty)
             {
                 var enemy = waveManager.ConstructEnemy(queueItem.enemy);
-                WeakGlobalInstance<CharactersManager>.Instance.AddCharacter(enemy);
+                // A stale or unavailable enemy definition must not insert a null character.
+                if (enemy != null)
+                    WeakGlobalInstance<CharactersManager>.Instance.AddCharacter(enemy);
             }
 
             spawnQueue.timer.Set(queueItem.delay);
