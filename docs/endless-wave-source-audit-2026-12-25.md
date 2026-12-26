@@ -37,3 +37,24 @@ The runtime `WaveSchema.Initialize(..., SeededRandomizer)` explicitly expands `e
 - Keep the ten authored Kaizen story rows unchanged. Treat story content 11–100 as missing author material unless a separate authoritative source is found.
 
 No gameplay data was changed by this audit. No Unity compilation, play-mode verification, or Android build is claimed.
+
+
+## Follow-up reference-to-Kaizen enemy audit (2026-12-26)
+
+A complete exact-ID pass was run over every enemy variant in the six `DC_*` groups referenced by the two original endless command tables. The check compared each Kaizen group variant against keys in Kaizen's active `[Enemies]` table; it did not sample only one randomized variant.
+
+| Referenced group | Unique enemy IDs | Unresolved IDs |
+|---|---:|---:|
+| `DC_Group_Light_Legion` | 9 | 8 |
+| `DC_MagicUsers` | 4 | 4 |
+| `DC_Group_Ranged_Legion` | 4 | 4 |
+| `DC_Heavy_Hitters` | 4 | 4 |
+| `DC_Group_Lantern_Legion` | 3 | 3 |
+| `DC_Heavy_Infantry` | 5 | 4 |
+| **Total (deduplicated)** | **27** | **25** |
+
+The six group tables themselves exist in Kaizen, but that does **not** make them safe for endless mode: 25 of the 27 distinct IDs in their variants do not resolve to an active Kaizen enemy definition. The two exact matches are `LZombieWarHammer` and `OniSmall`.
+
+**Decision:** do not enable these six groups in endless data yet. In particular, do not silently substitute similarly named enemies (for example `Oni` for `OniSmall`, or alternate spelling/casing) because that can change combat roles and balance. A valid adapter needs an explicit, reviewed mapping for every missing ID, or new authored Kaizen enemy definitions with verified resources and combat parameters. Until then, the reference formations remain design evidence, not import-ready data.
+
+This is a static exact-key comparison of the fetched schemas. It does not prove that Unity resources, prefabs, animations, or runtime spawn construction are valid for any matching key.
