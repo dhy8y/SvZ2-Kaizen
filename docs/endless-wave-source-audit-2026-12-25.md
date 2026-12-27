@@ -58,3 +58,29 @@ The six group tables themselves exist in Kaizen, but that does **not** make them
 **Decision:** do not enable these six groups in endless data yet. In particular, do not silently substitute similarly named enemies (for example `Oni` for `OniSmall`, or alternate spelling/casing) because that can change combat roles and balance. A valid adapter needs an explicit, reviewed mapping for every missing ID, or new authored Kaizen enemy definitions with verified resources and combat parameters. Until then, the reference formations remain design evidence, not import-ready data.
 
 This is a static exact-key comparison of the fetched schemas. It does not prove that Unity resources, prefabs, animations, or runtime spawn construction are valid for any matching key.
+
+
+## Correction: normalized enemy-name audit (2026-12-27)
+
+The 2026-12-26 follow-up above used an incorrect label when it called two matches "exact". A fresh parser pass scoped to the six group tables actually referenced by `EndlessWave_01` / `EndlessWave_Boss_01` and the active `[Enemies]` section confirms:
+
+- 27 distinct original enemy IDs occur across those six referenced groups.
+- **Zero are exact string matches** against Kaizen's 13 active `[Enemies]` keys.
+- Two are plausible normalized-name candidates only (case and underscore removal): `oni_small` → `OniSmall`, and `l_zombie_warhammer` → `LZombieWarHammer`.
+- The other 25 IDs have no normalized-name candidate in Kaizen's active enemy table.
+- The six referenced groups contain 27 distinct IDs in total; group-local counts overlap, so their unresolved counts must not be summed as a global unique count.
+
+| Referenced group | Group variants | Distinct IDs | Normalized candidates | No candidate |
+|---|---:|---:|---:|---:|
+| `DC_Group_Lantern_Legion` | 4 | 3 | 0 | 3 |
+| `DC_Group_Light_Legion` | 7 | 9 | 1 | 8 |
+| `DC_Group_Ranged_Legion` | 3 | 4 | 0 | 4 |
+| `DC_Heavy_Hitters` | 4 | 4 | 0 | 4 |
+| `DC_Heavy_Infantry` | 5 | 5 | 1 | 4 |
+| `DC_MagicUsers` | 4 | 4 | 0 | 4 |
+
+**Correction to the previous paragraph:** `LZombieWarHammer` and `OniSmall` are not exact source-ID matches. They are naming candidates after normalization only. Neither is automatically accepted as a mapping: resource identity, combat properties, prefab construction and balance still need verification.
+
+The two earlier statements that the six groups had 25 unresolved of 27 and that the two matches were exact should be read with this correction. The total counts remain 27 unique IDs and 25 with no normalized candidate; the matching classification is now explicit.
+
+No wave data was imported or changed. This is a static name comparison only and does not establish prefab/resource compatibility.
