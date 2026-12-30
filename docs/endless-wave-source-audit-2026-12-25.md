@@ -84,3 +84,25 @@ The 2026-12-26 follow-up above used an incorrect label when it called two matche
 The two earlier statements that the six groups had 25 unresolved of 27 and that the two matches were exact should be read with this correction. The total counts remain 27 unique IDs and 25 with no normalized candidate; the matching classification is now explicit.
 
 No wave data was imported or changed. This is a static name comparison only and does not establish prefab/resource compatibility.
+
+
+## Runtime bridge correction and implementation (2026-12-30)
+
+A direct trace of the Kaizen WaveSchema.Initialize(..., SeededRandomizer) output into WaveManager.Update() found a concrete compatibility defect that the earlier audit understated:
+
+- The group expander generated records containing only enemy or command.
+- Kaizen's WaveManager.Update() dispatches on WaveCommandSchema.type and ignores Default.
+- Consequently, group-expanded enemies and legacy delay records were present in Commands but were not executed by the redesigned runtime.
+- The legacy @bossalert marker also had no typed representation in the expanded command list, although the current runtime already supports a Banner command with the value Boss.
+
+The feature branch now normalizes legacy commands during WaveSchema.Initialize:
+- Enemy-only legacy records become typed Spawn commands with a minimum count of one.
+- Numeric wait values (seconds or minimum, maximum) become typed Delay commands. Ranges use their midpoint to preserve the authored average cadence deterministically; they do not reproduce the original per-delay random distribution.
+- @bossalert and @legionalert become the existing Banner command with Boss / Legion respectively.
+- Numeric parsing uses invariant culture so the comma remains the range separator across locales.
+
+Changed files:
+- Assets/Scripts/Assembly-CSharp/WaveSchema.cs
+- scripts/test_legacy_wave_command_bridge.py
+
+The new Python checks are static source-regression checks only. They verify the adapter's expected mappings and locale-independent parsing, but they do not compile C# or exercise Unity's DataBundle/runtime. No endless tables were enabled because the referenced enemy groups still contain unresolved enemy definitions. The ten authored story waves are unchanged.
