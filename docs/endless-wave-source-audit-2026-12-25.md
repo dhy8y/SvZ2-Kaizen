@@ -117,3 +117,8 @@ The branch now makes two defensive changes:
 - WaveSpawnManager adds a constructed enemy only when ConstructEnemy returns a non-null instance.
 
 Static checks were run against the committed GitHub file contents after the updates: 6 of 6 assertions passed, covering legacy group Spawn typing, numeric Delay conversion, boss-banner conversion, invalid-enemy completion accounting, null insertion prevention, and presence of both regression test files. This is source-level validation only; Unity compilation and runtime behavior remain unverified.
+
+
+## Reference command-token check (2026-12-30)
+
+Re-parsed the original reference command tables with record-boundary-safe parsing. EndlessWave_01 contains 54 records and uses only numeric wait tokens 1,1; 2,2; 3,3; and 4,4, plus its five referenced group tables. EndlessWave_Boss_01 contains 32 records and uses numeric wait tokens 1,1; 2,2; 3,3; 4,4; and 6,6, the @bossalert marker, four group tables, and a direct Enemies.ShutenDoji_Kin record. These token forms are covered by the new typed-command adapter. This does not resolve the missing enemy IDs inside the group variants or the missing ShutenDoji_Kin definition in Kaizen, so neither endless table is enabled yet.
