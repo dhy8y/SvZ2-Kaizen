@@ -614,14 +614,19 @@ public class WaveManager : WeakGlobalInstance<WaveManager>
 			switch (mNextCommand.type)
 			{
 			case WaveCommandSchema.Type.Spawn:
-				mTotalNumEnemies += (mNextCommand.count > 1) ? mNextCommand.count : 1;
-
 				string enemy = mNextCommand.enemy.Key;
-				if (Singleton<EnemiesDatabase>.Instance.Contains(enemy) && !mAllDifferentEnemies.Exists((string element) => element == enemy))
+				if (string.IsNullOrEmpty(enemy) || !Singleton<EnemiesDatabase>.Instance.Contains(enemy))
+				{
+					// An unresolved data reference must not inflate the completion counter.
+					// ConstructEnemy will also reject it when the command is executed.
+					break;
+				}
+
+				mTotalNumEnemies += (mNextCommand.count > 1) ? mNextCommand.count : 1;
+				if (!mAllDifferentEnemies.Exists((string element) => element == enemy))
 				{
 					mAllDifferentEnemies.Add(enemy);
 				}
-
 				break;
 			default: break;
 			}

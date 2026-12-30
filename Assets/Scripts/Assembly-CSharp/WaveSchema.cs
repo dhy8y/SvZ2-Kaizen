@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 [DataBundleClass(Category = "Design")]
@@ -243,9 +244,12 @@ public class WaveSchema
 				string text = list[num7];
 				WaveCommandSchema waveCommandSchema = new WaveCommandSchema();
 				waveCommandSchema.enemy = text;
+				waveCommandSchema.type = WaveCommandSchema.Type.Spawn;
+				waveCommandSchema.count = 1;
 				expandedGroupCommand.expandedRawCommands.Add(waveCommandSchema);
 				waveCommandSchema = new WaveCommandSchema();
 				waveCommandSchema.command = enemyGroupSchema.minWaitTime + ", " + enemyGroupSchema.maxWaitTime;
+				NormalizeLegacyCommand(waveCommandSchema);
 				expandedGroupCommand.expandedRawCommands.Add(waveCommandSchema);
 				list.RemoveAt(num7);
 			}
@@ -278,16 +282,79 @@ public class WaveSchema
 				}
 				else
 				{
+					NormalizeLegacyCommand(nextPreRandom);
 					if (!string.IsNullOrEmpty(nextPreRandom.enemy) && !list.Contains(nextPreRandom.enemy))
 					{
 						list.Add(nextPreRandom.enemy);
 					}
 					list2.Add(nextPreRandom);
 				}
-				schema.Commands = list2.ToArray();
 			}
+			schema.Commands = list2.ToArray();
 		}
 		return schema;
+	}
+
+	// Older wave tables encode waits in command as either "seconds" or
+	// "minimum, maximum". Convert them to the redesigned typed command model.
+	// The midpoint preserves the authored average cadence deterministically.
+	private static void NormalizeLegacyCommand(WaveCommandSchema command)
+	{
+		if (command == null || command.type != WaveCommandSchema.Type.Default)
+		{
+			return;
+		}
+
+		if (!string.IsNullOrEmpty(command.enemy))
+		{
+			command.type = WaveCommandSchema.Type.Spawn;
+			if (command.count < 1)
+			{
+				command.count = 1;
+			}
+			return;
+		}
+
+		if (string.IsNullOrEmpty(command.command))
+		{
+			return;
+		}
+
+		string legacyCommand = command.command.Trim();
+		if (string.Equals(legacyCommand, "@bossalert", System.StringComparison.OrdinalIgnoreCase))
+		{
+			command.type = WaveCommandSchema.Type.Banner;
+			command.banner = "Boss";
+			return;
+		}
+		if (string.Equals(legacyCommand, "@legionalert", System.StringComparison.OrdinalIgnoreCase))
+		{
+			command.type = WaveCommandSchema.Type.Banner;
+			command.banner = "Legion";
+			return;
+		}
+
+		string[] values = legacyCommand.Split(',');
+		float minimum;
+		float maximum;
+		if (values.Length < 1 || values.Length > 2 ||
+			!float.TryParse(values[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out minimum))
+		{
+			return;
+		}
+		maximum = minimum;
+		if (values.Length == 2 &&
+			!float.TryParse(values[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out maximum))
+		{
+			return;
+		}
+		if (minimum < 0f || maximum < minimum)
+		{
+			return;
+		}
+
+		command.type = WaveCommandSchema.Type.Delay;
+		command.duration = minimum + (maximum - minimum) * 0.5f;
 	}
 
 	private static int Count(string tableName)
