@@ -106,3 +106,14 @@ Changed files:
 - scripts/test_legacy_wave_command_bridge.py
 
 The new Python checks are static source-regression checks only. They verify the adapter's expected mappings and locale-independent parsing, but they do not compile C# or exercise Unity's DataBundle/runtime. No endless tables were enabled because the referenced enemy groups still contain unresolved enemy definitions. The ten authored story waves are unchanged.
+
+
+## Runtime safety follow-up (2026-12-30)
+
+Further inspection of WaveManager.AnalyseWaveCommandsForStats and WaveSpawnManager.Update exposed a second concrete failure mode: the wave total was incremented for every Spawn command even when EnemiesDatabase did not contain the referenced enemy. ConstructEnemy then returned null, and the spawn manager passed that null into CharactersManager.AddCharacter. The missing spawn could leave the wave completion counter permanently above the number of enemies that can actually be killed.
+
+The branch now makes two defensive changes:
+- WaveManager counts a Spawn command only when its enemy key is non-empty and EnemiesDatabase contains that enemy.
+- WaveSpawnManager adds a constructed enemy only when ConstructEnemy returns a non-null instance.
+
+Static checks were run against the committed GitHub file contents after the updates: 6 of 6 assertions passed, covering legacy group Spawn typing, numeric Delay conversion, boss-banner conversion, invalid-enemy completion accounting, null insertion prevention, and presence of both regression test files. This is source-level validation only; Unity compilation and runtime behavior remain unverified.
